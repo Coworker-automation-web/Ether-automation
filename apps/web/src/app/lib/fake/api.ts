@@ -136,6 +136,8 @@ export function createMockApi(options: MockApiOptions = {}): EtherApi {
 
     async createSnapshot(workspaceId, title) {
       await sleep(delayMs);
+      // Dev trigger, like the generate prompts: a version named "[daily]" hits the platform's daily limit.
+      if (title.includes("[daily]")) throw new ApiError("daily_limit", "Daily platform limit reached.", { resetAt: resetAt() });
       const current = getMockRoom(workspaceId)?.getContent() ?? EMPTY_DOC;
       const named: MockSnapshot = {
         id: `mock-${nextId++}`,

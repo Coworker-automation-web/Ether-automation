@@ -1,5 +1,6 @@
 import type { Snapshot } from "@ether/shared";
 import { formatRelativeTime } from "../../lib/format";
+import { can, type AuthzContext, type Role } from "../../lib/permissions";
 
 export type HistoryTab = "all" | "recent" | "summarized";
 
@@ -9,8 +10,25 @@ export const HISTORY_TABS: readonly { readonly value: HistoryTab; readonly label
   { value: "summarized", label: "Summarized" },
 ];
 
-/** The prototype's "Recent" tab shows items whose age reads "Nm ago" or "1h ago", i.e. under two hours. */
-export const RECENT_WINDOW_SEC = 2 * 3600;
+/** "Recent" is the last 24 hours, newest first. */
+export const RECENT_WINDOW_SEC = 24 * 3600;
+
+export interface HistoryCapabilities {
+  readonly canList: boolean;
+  readonly canRestore: boolean;
+  readonly canNameVersion: boolean;
+  readonly canSummarize: boolean;
+}
+
+/** Everything the panel gates on, asked of the shared permission table (fails closed for a null role). */
+export function historyCapabilities(role: Role | null, ctx: AuthzContext = {}): HistoryCapabilities {
+  return {
+    canList: can(role, "history.list", ctx),
+    canRestore: can(role, "restore", ctx),
+    canNameVersion: can(role, "name-version", ctx),
+    canSummarize: can(role, "ai.summarize", ctx),
+  };
+}
 
 const KIND_LABEL: Record<Snapshot["kind"], string> = {
   auto: "Auto-saved",
@@ -60,9 +78,27 @@ export function matchesTab(snapshot: Snapshot, tab: HistoryTab, nowSec: number):
   }
 }
 
-/** Newest first, then tab and search applied (search is the shell's topbar input). */
+/** Tab and search applied, newest first (search is the shell's topbar input). Does not mutate its input. */
 export function filterSnapshots(snapshots: readonly Snapshot[], filter: HistoryFilter): Snapshot[] {
   return snapshots
     .filter((s) => matchesTab(s, filter.tab, filter.nowSec) && matchesQuery(s, filter.query))
     .sort((a, b) => b.created_at - a.created_at);
+}
+
+export const NAME_HINT = "Enter a name of 1 to 80 characters.";
+
+/** Toast copy (text only). */
+export const restoredMessage = (snapshot: Snapshot): string => `Restored "${snapshotTitle(snapshot)}"`;
+export const savedMessage = (snapshot: Snapshot): string => `Saved version "${snapshotTitle(snapshot)}"`;
+
+/** What the detail area says when there is no summary text to show. */
+export function summaryPlaceholder(snapshot: Snapshot): string {
+  switch (snapshot.summary_status) {
+    case "pending":
+      return "Summarizing this version…";
+    case "failed":
+      return "The summary couldn't be generated.";
+    default:
+      return "No summary yet.";
+  }
 }

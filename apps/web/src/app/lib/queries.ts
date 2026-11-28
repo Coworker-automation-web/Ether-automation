@@ -1,6 +1,15 @@
 import type { MeResponse, RestoreResponse, Snapshot } from "@ether/shared";
-import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type MutationOptions,
+  type QueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { useApi } from "./client/context";
+import type { EtherApi } from "./client/types";
 import type { ApiError } from "./errors";
 
 /** Every query key in the app, built here and nowhere else. */
@@ -31,25 +40,44 @@ export function useSnapshots(workspaceId: string, options: { enabled?: boolean }
   });
 }
 
+/** Mutation options are built outside the hooks so the invalidation rules can be tested without React. */
+export function restoreSnapshotOptions(
+  api: EtherApi,
+  client: QueryClient,
+  workspaceId: string,
+): MutationOptions<RestoreResponse, ApiError, string> {
+  return {
+    mutationFn: (snapshotId) => api.restoreSnapshot(workspaceId, snapshotId),
+    // The server applies the restore (every client receives it as a Yjs update); the client only refreshes the list.
+    // Settled, not success: a failed restore may still have taken the safety snapshot.
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.history(workspaceId) }),
+  };
+}
+
+export function createSnapshotOptions(
+  api: EtherApi,
+  client: QueryClient,
+  workspaceId: string,
+): MutationOptions<Snapshot, ApiError, string> {
+  return {
+    mutationFn: (title) => api.createSnapshot(workspaceId, title),
+    onSuccess: (snapshot) => {
+      client.setQueryData<Snapshot[]>(queryKeys.history(workspaceId), (list) => (list ? [snapshot, ...list] : [snapshot]));
+      return client.invalidateQueries({ queryKey: queryKeys.history(workspaceId) });
+    },
+  };
+}
+
 /** POST .../history/:snapshotId/restore. The server snapshots the live document first, so the list always changes. */
 export function useRestoreSnapshot(workspaceId: string): UseMutationResult<RestoreResponse, ApiError, string> {
   const api = useApi();
   const client = useQueryClient();
-  return useMutation<RestoreResponse, ApiError, string>({
-    mutationFn: (snapshotId) => api.restoreSnapshot(workspaceId, snapshotId),
-    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.history(workspaceId) }),
-  });
+  return useMutation<RestoreResponse, ApiError, string>(restoreSnapshotOptions(api, client, workspaceId));
 }
 
 /** POST .../history: names the current document as a version. */
 export function useCreateSnapshot(workspaceId: string): UseMutationResult<Snapshot, ApiError, string> {
   const api = useApi();
   const client = useQueryClient();
-  return useMutation<Snapshot, ApiError, string>({
-    mutationFn: (title) => api.createSnapshot(workspaceId, title),
-    onSuccess: (snapshot) => {
-      client.setQueryData<Snapshot[]>(queryKeys.history(workspaceId), (list) => (list ? [snapshot, ...list] : [snapshot]));
-      return client.invalidateQueries({ queryKey: queryKeys.history(workspaceId) });
-    },
-  });
+  return useMutation<Snapshot, ApiError, string>(createSnapshotOptions(api, client, workspaceId));
 }

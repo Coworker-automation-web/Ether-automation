@@ -14,7 +14,7 @@ import { UsageBadge } from "../ai/UsageBadge";
 import { composePrompt } from "../ai/prompt";
 import { useGenerate } from "../ai/useGenerate";
 import { HistoryPanel } from "../history/HistoryPanel";
-import { capabilitiesFor } from "./access";
+import { authzContext, capabilitiesFor } from "./access";
 import { BottomBar } from "./BottomBar";
 import { Canvas } from "./Canvas";
 import type { EditorHandle } from "./editor/handle";
@@ -53,13 +53,11 @@ export function WorkspacePage(props: WorkspacePageProps) {
 }
 
 function HistoryPanelContainer({ access, searchQuery, onClearSearch }: WorkspacePageProps) {
-  const caps = capabilitiesFor(access);
   return (
     <HistoryPanel
       workspaceId={access.workspaceId}
-      canList={caps.canListHistory}
-      canRestore={caps.canRestore}
-      canSummarize={caps.canSummarize}
+      role={access.role}
+      authz={authzContext(access)}
       {...(searchQuery === undefined ? {} : { query: searchQuery })}
       {...(onClearSearch === undefined ? {} : { onClearQuery: onClearSearch })}
     />

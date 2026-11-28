@@ -30,7 +30,8 @@ describe("snapshotTitle / snapshotMeta", () => {
 
 describe("filterSnapshots", () => {
   const items = [
-    snap({ id: "old", title: "Fitness Routine", created_at: NOW - 5 * 3600, summary_status: "done", summary: "weekly strength" }),
+    snap({ id: "old", title: "Fitness Routine", created_at: NOW - 30 * 3600, summary_status: "done", summary: "weekly strength" }),
+    snap({ id: "day", title: "Yesterday-ish", created_at: NOW - 23 * 3600 }),
     snap({ id: "new", title: "AI Productivity Tips", created_at: NOW - 120, summary_status: "done" }),
     snap({ id: "mid", title: "Web Design Ideas", created_at: NOW - 3600 }),
     snap({ id: "edge", title: "Edge", created_at: NOW - RECENT_WINDOW_SEC }),
@@ -39,11 +40,12 @@ describe("filterSnapshots", () => {
     filterSnapshots(items, { tab, query, nowSec: NOW }).map((s) => s.id);
 
   it("sorts newest first", () => {
-    expect(ids("all")).toEqual(["new", "mid", "edge", "old"]);
+    expect(ids("all")).toEqual(["new", "mid", "day", "edge", "old"]);
   });
 
-  it("Recent is under two hours (prototype: 'Nm ago' or '1h ago')", () => {
-    expect(ids("recent")).toEqual(["new", "mid"]);
+  it("Recent is the last 24 hours, newest first", () => {
+    expect(RECENT_WINDOW_SEC).toBe(24 * 3600);
+    expect(ids("recent")).toEqual(["new", "mid", "day"]); // "edge" is exactly 24h old: out; "old" is 30h: out
   });
 
   it("Summarized shows only versions with a finished summary", () => {
