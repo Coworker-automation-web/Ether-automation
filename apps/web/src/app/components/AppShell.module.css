@@ -13,3 +13,81 @@
   min-width: 0;
   background: var(--bg-page);
 }
+
+/* Content slot */
+.content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Mobile navigation drawer (Radix Dialog) ── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(37, 24, 14, 0.4);
+}
+
+.overlay[data-state='open'] {
+  animation: fadeIn 0.18s ease;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  width: min(280px, 85vw);
+  background: var(--bg-sidebar);
+  box-shadow: var(--shadow-lg);
+}
+
+.drawer[data-state='open'] {
+  animation: slideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.drawerClose {
+  position: absolute;
+  top: 16px;
+  right: 12px;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: all 0.15s ease;
+}
+
+.drawerClose:hover {
+  background: var(--bg-tag);
+  color: var(--text-main);
+}
+
+.drawerClose svg {
+  width: 18px;
+  height: 18px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}

@@ -5,6 +5,8 @@ export type SidebarNavItem = {
   label: string;
   href: string;
   icon: IconName;
+  /** Items with `enabled: false` are not rendered (pages that are not built yet). Defaults to true. */
+  enabled?: boolean;
   /** Marks the current page (rendered as aria-current="page"). */
   current?: boolean;
   /** Optional click handler, e.g. to open a dialog instead of navigating. */
@@ -20,33 +22,49 @@ export type SidebarFooter = {
   caption?: string;
 };
 
+/**
+ * - `rail` (default): below 768px collapses to an icon-only rail.
+ * - `desktop`: hidden below 768px; used by AppShell, whose drawer replaces it.
+ * - `drawer`: full-size sidebar rendered inside the mobile drawer.
+ */
+export type SidebarMode = 'rail' | 'desktop' | 'drawer';
+
 type SidebarProps = {
   homeHref: string;
   items: SidebarNavItem[];
   footer: SidebarFooter;
+  mode?: SidebarMode;
 };
 
-export function Sidebar({ homeHref, items, footer }: SidebarProps) {
+const MODE_CLASS: Record<SidebarMode, string> = {
+  rail: styles['rail'] ?? '',
+  desktop: styles['desktopOnly'] ?? '',
+  drawer: styles['drawer'] ?? '',
+};
+
+export function Sidebar({ homeHref, items, footer, mode = 'rail' }: SidebarProps) {
   return (
-    <aside className={styles.sidebar}>
+    <aside className={`${styles.sidebar} ${MODE_CLASS[mode]}`}>
       <a href={homeHref} className={styles.logo}>
         <Icon name="sparkle" className={styles.logoStar} />
         <span className={styles.logoText}>Ether</span>
       </a>
 
       <nav className={styles.nav} aria-label="Primary">
-        {items.map((item) => (
-          <a
-            key={item.label}
-            href={item.href}
-            className={styles.navLink}
-            aria-current={item.current ? 'page' : undefined}
-            onClick={item.onClick}
-          >
-            <Icon name={item.icon} className={styles.navIcon} />
-            <span>{item.label}</span>
-          </a>
-        ))}
+        {items
+          .filter((item) => item.enabled !== false)
+          .map((item) => (
+            <a
+              key={item.label}
+              href={item.href}
+              className={styles.navLink}
+              aria-current={item.current ? 'page' : undefined}
+              onClick={item.onClick}
+            >
+              <Icon name={item.icon} className={styles.navIcon} />
+              <span>{item.label}</span>
+            </a>
+          ))}
       </nav>
 
       <div className={styles.footerCard}>

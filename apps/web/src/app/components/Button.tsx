@@ -2,7 +2,12 @@ import type { ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 import styles from './Button.module.css';
 
-type ButtonProps = {
+type CommonProps = {
+  disabled?: boolean;
+  onClick?: () => void;
+};
+
+type LabelledButtonProps = CommonProps & {
   variant: 'primary' | 'outline';
   children: ReactNode;
   /** Renders a link when set, a <button> otherwise. */
@@ -14,25 +19,38 @@ type ButtonProps = {
   active?: boolean;
   /** Dims the button and spins its icon; the button ignores pointer input. */
   loading?: boolean;
-  onClick?: () => void;
 };
 
-export function Button({
-  variant,
-  children,
-  href,
-  icon,
-  iconPosition = 'after',
-  iconStrokeWidth,
-  active,
-  loading,
-  onClick,
-}: ButtonProps) {
-  const className = [
-    styles[variant],
-    active ? styles.active : '',
-    loading ? styles.loading : '',
-  ]
+type CircleButtonProps = CommonProps & {
+  variant: 'circle';
+  icon: IconName;
+  /** Accessible name: a circle button has no visible text. */
+  label: string;
+};
+
+export type ButtonProps = LabelledButtonProps | CircleButtonProps;
+
+export function Button(props: ButtonProps) {
+  if (props.variant === 'circle') {
+    return (
+      <button
+        type="button"
+        className={styles.circle}
+        aria-label={props.label}
+        disabled={props.disabled}
+        onClick={props.onClick}
+      >
+        <Icon name={props.icon} />
+      </button>
+    );
+  }
+
+  const {
+    variant, children, href, icon, iconPosition = 'after', iconStrokeWidth,
+    active, loading, disabled, onClick,
+  } = props;
+
+  const className = [styles[variant], active ? styles.active : '', loading ? styles.loading : '']
     .filter(Boolean)
     .join(' ');
 
@@ -58,7 +76,7 @@ export function Button({
       className={className}
       aria-pressed={active}
       aria-busy={loading || undefined}
-      disabled={loading}
+      disabled={disabled || loading}
       onClick={onClick}
     >
       {content}

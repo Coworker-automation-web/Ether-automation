@@ -131,17 +131,27 @@
   color: var(--accent-gold);
 }
 
+/* Mode "drawer": the sidebar inside the mobile Radix Dialog. Full size, always shows labels. */
+.drawer {
+  position: static;
+  width: 100%;
+  height: 100%;
+  border-right: none;
+  overflow-y: auto;
+}
+
 @media (max-width: 768px) {
-  .sidebar {
+  /* Mode "rail" (default): icon-only rail, as in the prototype. */
+  .rail {
     width: 70px;
     padding: 20px 8px;
   }
-  .footerCard {
+  .rail .footerCard {
     display: none;
   }
   /* Hide labels visually but keep them as the links' accessible names (display:none would drop them). */
-  .logoText,
-  .navLink span {
+  .rail .logoText,
+  .rail .navLink span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -150,8 +160,13 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .navLink {
+  .rail .navLink {
     justify-content: center;
     padding: 10px;
+  }
+
+  /* Mode "desktop": hidden on small screens, the AppShell drawer takes over. */
+  .desktopOnly {
+    display: none;
   }
 }

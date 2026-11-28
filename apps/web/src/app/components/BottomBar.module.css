@@ -11,29 +11,6 @@
   gap: 10px;
 }
 
-.circleAdd {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 1px solid var(--border-main);
-  background: var(--bg-surface);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-body);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.circleAdd:hover {
-  background: var(--bg-tag);
-}
-
-.circleAdd svg {
-  width: 15px;
-  height: 15px;
-}
-
 .pill {
   border: 1px solid var(--border-main);
   background: var(--bg-surface);

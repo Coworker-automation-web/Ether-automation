@@ -80,20 +80,16 @@
   height: 18px;
 }
 
-.avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #C7B09A;
-  color: #25180E; /* CONTRAST: was #FFFFFF (2.08:1); now 8.31:1 */
-  font-weight: 600;
-  font-size: 13px;
-  line-height: inherit; /* prototype used a <div>; buttons default to line-height: normal */
+/* Clickable wrapper around <Avatar> */
+.account {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 50%;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+
+/* Opens the mobile navigation drawer; only shown below 768px. */
+.menuButton {
+  display: none;
 }
 
 @media (max-width: 768px) {
@@ -103,5 +99,10 @@
   .search {
     width: auto;
     flex: 1;
+  }
+  .menuButton {
+    display: flex;
+    margin-right: 8px;
+    flex-shrink: 0;
   }
 }

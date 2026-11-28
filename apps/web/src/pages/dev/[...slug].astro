@@ -1,0 +1,19 @@
+---
+import Head from '../_Head.astro';
+import Gallery from './_Gallery';
+
+// Dev-only: the route exists under `astro dev` and emits no page in `astro build`.
+export function getStaticPaths() {
+  return import.meta.env.DEV ? [{ params: { slug: 'components' } }] : [];
+}
+---
+
+<html lang="en">
+  <head>
+    <Head title="Components – Ether (dev)" description="Development gallery of Ether UI components." />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <Gallery client:only="react" />
+  </body>
+</html>

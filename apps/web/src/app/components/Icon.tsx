@@ -2,7 +2,7 @@ export const ICON_NAMES = [
   'home', 'grid', 'folder', 'agents', 'templates', 'tag', 'settings', 'search', 'bell',
   'arrow-right', 'chevron-down', 'chevron-right', 'clock', 'file-text', 'pen', 'image',
   'play', 'star', 'globe', 'list', 'close', 'plus', 'zap', 'box', 'shield-check', 'users',
-  'square-x', 'sparkle', 'play-fill', 'cursor',
+  'square-x', 'menu', 'alert-circle', 'refresh', 'inbox', 'sparkle', 'play-fill', 'cursor',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

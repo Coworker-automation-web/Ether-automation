@@ -72,3 +72,34 @@
   width: 14px;
   height: 14px;
 }
+
+/* Round icon-only button (was .btn-circle-add in the bottom bar) */
+.circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border-main);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-body);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.circle:hover {
+  background: var(--bg-tag);
+}
+
+.circle svg {
+  width: 15px;
+  height: 15px;
+}
+
+.primary:disabled,
+.outline:disabled,
+.circle:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
