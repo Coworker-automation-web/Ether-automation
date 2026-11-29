@@ -1,0 +1,77 @@
+name: Deploy edge
+
+# Manual only. Runs the checks, applies D1 migrations, deploys the Worker, then sets its secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-edge
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Optional: add required reviewers to the "production" environment for an approval gate.
+    environment: production
+    env:
+      # Repository (or environment) SECRETS — create these in GitHub, never in the repo:
+      #   CLOUDFLARE_API_TOKEN   (token with Workers Scripts:Edit and D1:Edit)
+      #   CLOUDFLARE_ACCOUNT_ID
+      #   GOOGLE_CLIENT_ID
+      #   GOOGLE_CLIENT_SECRET
+      #   ENCRYPTION_KEY
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+      ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+      # Repository VARIABLES (not secret): the D1 database id and the public site origin.
+      D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+      APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check required configuration
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ENCRYPTION_KEY APP_ORIGIN; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set"; missing=1; fi
+          done
+          case "$APP_ORIGIN" in https://*) ;; *) echo "::error::APP_ORIGIN must be the https origin of the site"; missing=1 ;; esac
+          exit $missing
+
+      - run: pnpm typecheck
+      - run: pnpm test
+
+      # wrangler.jsonc ships a placeholder id so no environment-specific value is committed.
+      - name: Use the real D1 database id
+        run: |
+          if grep -q REPLACE_WITH_D1_ID apps/edge/wrangler.jsonc; then
+            if [ -z "$D1_DATABASE_ID" ]; then echo "::error::set the D1_DATABASE_ID repository variable"; exit 1; fi
+            sed -i "s/REPLACE_WITH_D1_ID/${D1_DATABASE_ID}/" apps/edge/wrangler.jsonc
+          fi
+
+      - name: Apply D1 migrations
+        working-directory: apps/edge
+        run: pnpm exec wrangler d1 migrations apply ether --remote
+
+      - name: Deploy Worker
+        working-directory: apps/edge
+        run: pnpm exec wrangler deploy --var "APP_ORIGIN:${APP_ORIGIN}"
+
+      - name: Set Worker secrets
+        working-directory: apps/edge
+        run: |
+          for name in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ENCRYPTION_KEY; do
+            printf '%s' "${!name}" | pnpm exec wrangler secret put "$name"
+          done

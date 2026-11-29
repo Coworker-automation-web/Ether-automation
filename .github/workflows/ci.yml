@@ -1,16 +1,51 @@
 name: CI
+
 on:
-  push: { branches: [main] }
+  push:
+    branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      # Includes the live-route permission matrix, the registry completeness check and the Origin tests.
+      - run: pnpm test
+      - run: pnpm build
+      # Fails if schema.ts changed without a generated migration.
+      - name: Migrations are up to date
+        working-directory: apps/edge
+        run: |
+          pnpm exec drizzle-kit generate --name drift-check
+          git diff --exit-code -- .
+          test -z "$(git status --porcelain -- .)"
+
+  # Separate job so a new advisory shows up as its own red check instead of hiding the build result.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+        with:
+          node-version: 22
+          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - run: pnpm audit --prod --audit-level high

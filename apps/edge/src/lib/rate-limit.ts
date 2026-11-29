@@ -1,4 +1,4 @@
-import type { MiddlewareHandler } from "hono";
+import type { Context, Env as HonoEnv, MiddlewareHandler } from "hono";
 import { errorResponse } from "./http";
 import { nowSeconds } from "./time";
 
@@ -50,11 +50,11 @@ export const RATE_LIMITS = {
   aiGenerate: { limit: 30, windowSeconds: 60 },
 } as const;
 
-export function rateLimit(
+export function rateLimit<E extends HonoEnv = HonoEnv>(
   name: string,
   budget: { limit: number; windowSeconds: number },
-  keyOf: (c: Parameters<MiddlewareHandler>[0]) => string = (c) => c.req.header("cf-connecting-ip") ?? "unknown",
-): MiddlewareHandler {
+  keyOf: (c: Context<E>) => string = (c) => c.req.header("cf-connecting-ip") ?? "unknown",
+): MiddlewareHandler<E> {
   return async (c, next) => {
     const result = await limiter.hit(`${name}:${keyOf(c)}`, budget.limit, budget.windowSeconds);
     if (!result.allowed) {

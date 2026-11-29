@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@ether/shared": "workspace:*",
-    "drizzle-orm": "^0.44.0",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.7.0"
   },
   "devDependencies": {
