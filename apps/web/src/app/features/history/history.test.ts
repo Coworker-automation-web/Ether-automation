@@ -88,7 +88,7 @@ describe("restore flow against the mock API", () => {
     const { api, client, key } = setup();
     const observer = new QueryObserver(client, { queryKey: key, queryFn: () => api.listSnapshots("w1") });
     const unsubscribe = observer.subscribe(() => undefined);
-    await client.prefetchQuery({ queryKey: key, queryFn: () => api.listSnapshots("w1") });
+    await client.fetchQuery({ queryKey: key, queryFn: () => api.listSnapshots("w1") });
     const before = client.getQueryData<Snapshot[]>(key) ?? [];
     const invalidate = vi.spyOn(client, "invalidateQueries");
 
@@ -104,7 +104,7 @@ describe("restore flow against the mock API", () => {
 
   it("still invalidates when the restore fails, and surfaces the error", async () => {
     const { api, client, key } = setup();
-    await client.prefetchQuery({ queryKey: key, queryFn: () => api.listSnapshots("w1") });
+    await client.fetchQuery({ queryKey: key, queryFn: () => api.listSnapshots("w1") });
     const invalidate = vi.spyOn(client, "invalidateQueries");
     const mutation = new MutationObserver(client, restoreSnapshotOptions(api, client, "w1"));
     await expect(mutation.mutate("missing")).rejects.toMatchObject({ code: "not_found" });
@@ -113,7 +113,7 @@ describe("restore flow against the mock API", () => {
 
   it("creating a named version prepends it and invalidates; the daily limit keeps its code and reset time", async () => {
     const { api, client, key } = setup();
-    await client.prefetchQuery({ queryKey: key, queryFn: () => api.listSnapshots("w1") });
+    await client.fetchQuery({ queryKey: key, queryFn: () => api.listSnapshots("w1") });
     const create = new MutationObserver(client, createSnapshotOptions(api, client, "w1"));
     const made = await create.mutate("First draft");
     expect(made).toMatchObject({ kind: "named", title: "First draft" });
