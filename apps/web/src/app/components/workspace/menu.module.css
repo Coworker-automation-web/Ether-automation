@@ -1,0 +1,63 @@
+/* Shared look of the Radix dropdown menus (agent menu, "More" tools menu). Was .agent-dropdown-menu. */
+.content {
+  min-width: 240px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-md);
+  padding: 6px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 100;
+}
+
+.content[data-state='open'] {
+  animation: menuIn 0.12s ease;
+}
+
+.item {
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-body);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.15s ease;
+}
+
+.item svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.item:hover,
+.item[data-highlighted] {
+  background: var(--bg-tag);
+  color: var(--text-main);
+}
+
+.item[data-highlighted] {
+  outline: 2px solid var(--btn-primary);
+  outline-offset: -2px;
+}
+
+.item[data-state='checked'] {
+  background: var(--bg-pill);
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.item[data-disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@keyframes menuIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

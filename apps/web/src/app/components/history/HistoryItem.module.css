@@ -1,4 +1,8 @@
 .item {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  line-height: inherit;
   background: var(--bg-surface);
   border: 1px solid var(--border-card);
   border-radius: var(--radius-md);
@@ -40,11 +44,13 @@
 }
 
 .content {
+  display: block;
   flex: 1;
   min-width: 0;
 }
 
 .title {
+  display: block;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-main);
@@ -54,12 +60,14 @@
 }
 
 .meta {
+  display: block;
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 1px;
 }
 
 .arrow {
+  display: flex;
   color: var(--text-faint);
   flex-shrink: 0;
 }

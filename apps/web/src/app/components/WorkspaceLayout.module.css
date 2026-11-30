@@ -24,25 +24,6 @@
   min-width: 0;
 }
 
-.header {
-  margin-bottom: 22px;
-}
-
-.title {
-  font-family: var(--font-serif);
-  font-size: 34px;
-  font-weight: 500;
-  color: var(--text-main);
-  letter-spacing: -0.015em;
-  margin-top: 14px;
-  margin-bottom: 6px;
-}
-
-.subtitle {
-  font-size: 14px;
-  color: var(--text-muted);
-}
-
 @media (max-width: 1080px) {
   .layout {
     flex-direction: column;

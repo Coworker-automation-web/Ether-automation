@@ -1,0 +1,23 @@
+/* Bottom Workspace Toolbar */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Small screens: let the controls wrap instead of overflowing. */
+@media (max-width: 768px) {
+  .bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .left {
+    flex-wrap: wrap;
+  }
+}

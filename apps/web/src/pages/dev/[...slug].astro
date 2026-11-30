@@ -1,11 +1,14 @@
 ---
 import Head from '../_Head.astro';
 import Gallery from './_Gallery';
+import WorkspaceScreen from './_WorkspaceScreen';
 
-// Dev-only: the route exists under `astro dev` and emits no page in `astro build`.
+// Dev-only: these routes exist under `astro dev` and emit no pages in `astro build`.
 export function getStaticPaths() {
-  return import.meta.env.DEV ? [{ params: { slug: 'components' } }] : [];
+  return import.meta.env.DEV ? [{ params: { slug: 'components' } }, { params: { slug: 'workspace' } }] : [];
 }
+
+const { slug } = Astro.params;
 ---
 
 <html lang="en">
@@ -14,6 +17,6 @@ export function getStaticPaths() {
     <meta name="robots" content="noindex" />
   </head>
   <body>
-    <Gallery client:only="react" />
+    {slug === 'workspace' ? <WorkspaceScreen client:only="react" /> : <Gallery client:only="react" />}
   </body>
 </html>

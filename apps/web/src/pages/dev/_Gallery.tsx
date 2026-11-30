@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { AppShell } from '../../app/components/AppShell';
 import { Avatar } from '../../app/components/Avatar';
 import { Badge } from '../../app/components/Badge';
@@ -10,6 +10,8 @@ import { Skeleton } from '../../app/components/Skeleton';
 import type { SidebarNavItem } from '../../app/components/Sidebar';
 import { ToastViewport, type ToastMessage } from '../../app/components/ToastViewport';
 import styles from './_Gallery.module.css';
+import { Section } from './_Section';
+import { WorkspaceSections } from './_WorkspaceSections';
 
 const NAV: SidebarNavItem[] = [
   { label: 'Home', href: '/', icon: 'home' },
@@ -25,15 +27,6 @@ const AVATAR_URL =
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#9C7A5B"/><circle cx="32" cy="26" r="11" fill="#F7F3EE"/><rect x="14" y="42" width="36" height="22" rx="11" fill="#F7F3EE"/></svg>',
   );
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className={styles.section} aria-labelledby={`h-${title}`}>
-      <h2 id={`h-${title}`}>{title}</h2>
-      {children}
-    </section>
-  );
-}
 
 /** Dev-only showcase of every presentational component. Local state here only drives the demos. */
 export default function Gallery() {
@@ -141,6 +134,7 @@ export default function Gallery() {
               </div>
             </div>
           </Section>
+          <WorkspaceSections />
         </div>
       </AppShell>
       <ToastViewport

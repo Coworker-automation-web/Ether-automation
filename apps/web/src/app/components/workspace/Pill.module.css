@@ -1,16 +1,4 @@
-/* Bottom Workspace Toolbar */
-.bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
+/* Pill-shaped control of the bottom bar (agent trigger, web toggle). Was .dropdown-pill. */
 .pill {
   border: 1px solid var(--border-main);
   background: var(--bg-surface);
@@ -40,7 +28,6 @@
   height: 11px;
 }
 
-/* Active toggle for web access */
 .pill.active {
   background: var(--bg-pill);
   border-color: #D8CEBF;
@@ -55,4 +42,17 @@
   margin-right: 2px;
   flex-shrink: 0;
   background: var(--accent-green);
+}
+
+.pill[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pill[aria-disabled='true']:hover {
+  background: var(--bg-surface);
+}
+
+.pill.active[aria-disabled='true']:hover {
+  background: var(--bg-pill);
 }
