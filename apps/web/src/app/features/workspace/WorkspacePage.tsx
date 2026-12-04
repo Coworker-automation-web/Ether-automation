@@ -5,9 +5,11 @@ import type { CurrentUser, UiTool, WorkspaceAccess } from "../../lib/contracts";
 import { describeError } from "../../lib/errors";
 import { formatBytes } from "../../lib/format";
 import { markdownToDoc } from "../../lib/markdown";
+import { orgSettingsPath } from "../../lib/paths";
 import { DialogContainerProvider } from "../../lib/runtime";
 import { showToast } from "../../lib/toast";
 import { AiErrorNotice } from "../ai/AiErrorNotice";
+import { AiPreview } from "../ai/AiPreview";
 import { AiProvider, useAiConsent } from "../ai/AiProvider";
 import { SettingsDialog } from "../ai/SettingsDialog";
 import { UsageBadge } from "../ai/UsageBadge";
@@ -19,7 +21,7 @@ import { BottomBar } from "./BottomBar";
 import { Canvas } from "./Canvas";
 import type { EditorHandle } from "./editor/handle";
 import { useCollab } from "./editor/useCollab";
-import { agentOption, doneMessage, toAiTool, toolOption } from "./tools";
+import { agentOption, agentRoute, doneMessage, generateGate, toAiTool, toolOption } from "./tools";
 import { ToolPills } from "./ToolPills";
 import styles from "./workspace.module.css";
 
@@ -80,9 +82,9 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, onAcc
   const noop = useCallback(() => undefined, []);
 
   const collab = useCollab(access.workspaceId, caps.canConnect, onAccessStale ?? noop);
-  const generating = generate.state.status === "streaming";
+  const generating = generate.status === "streaming";
   const aiTool = toAiTool(tool);
-  const generateAvailable = caps.canRunAi && aiTool !== null;
+  const gate = generateGate(caps.canRunAi, tool);
 
   const onToolChange = (next: UiTool): void => {
     setTool(next);
@@ -90,12 +92,8 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, onAcc
   };
 
   const onGenerate = async (): Promise<void> => {
-    if (!caps.canRunAi) {
-      showToast("Your role can't use AI in this workspace");
-      return;
-    }
-    if (aiTool === null) {
-      showToast(`${toolOption(tool).label} isn't available yet`);
+    if (!gate.available || aiTool === null) {
+      showToast(gate.reason ?? "Generate isn't available");
       return;
     }
     const editor = editorRef.current;
@@ -113,10 +111,29 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, onAcc
     if (composed.truncated) showToast("Your text was long, so only part of it was sent");
     showToast(`Generating draft via ${agentOption(agent).label}...`);
 
-    const text = await generate.run({ workspaceId: access.workspaceId, tool: aiTool, agent, prompt: composed.prompt, web });
-    if (text === null) return;
-    const inserted = editorRef.current?.insertAiBlock(markdownToDoc(text), user.name) ?? false;
+    const outcome = await generate.start({ workspaceId: access.workspaceId, tool: aiTool, agent, prompt: composed.prompt, web });
+    // Cancelled: onCancel already said so. Error: the notice below says why. Busy: a run is already going.
+    if (outcome.status !== "done") return;
+
+    // The only way model text reaches the document: converted through the allowlist, then inserted once.
+    const blocks = markdownToDoc(outcome.text);
+    if (blocks.length === 0) {
+      showToast("The AI didn't return any text");
+      return;
+    }
+    const inserted =
+      editorRef.current?.insertAiBlock({
+        blocks,
+        requestedBy: user.name,
+        route: agentRoute(outcome.route, agent),
+        createdAt: Math.floor(Date.now() / 1000),
+      }) ?? false;
     showToast(inserted ? doneMessage(aiTool) : "Couldn't add the draft to the document");
+  };
+
+  const onCancel = (): void => {
+    generate.cancel();
+    showToast("Generation cancelled");
   };
 
   const onFile = (file: File): void => {
@@ -157,11 +174,13 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, onAcc
         onReady={onReady}
       />
 
-      {generate.state.status === "error" && (
+      {generate.status === "streaming" && <AiPreview text={generate.preview} requestedBy={user.name} />}
+
+      {generate.status === "error" && generate.error !== null && (
         <AiErrorNotice
-          error={generate.state.error}
-          onDismiss={generate.dismissError}
-          onAddKey={caps.canManageAiKey ? () => onSettingsOpenChange(true) : undefined}
+          error={generate.error}
+          onDismiss={generate.reset}
+          addKeyHref={caps.canManageAiKey && access.orgId !== null ? orgSettingsPath(access.orgId) : undefined}
         />
       )}
 
@@ -180,8 +199,10 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, onAcc
         onUploadBlocked={onUploadBlocked}
         onFile={onFile}
         generating={generating}
-        generateAvailable={generateAvailable}
+        generateAvailable={gate.available}
+        generateDisabledReason={gate.reason}
         onGenerate={() => void onGenerate()}
+        onCancel={onCancel}
       />
 
       <SettingsDialog

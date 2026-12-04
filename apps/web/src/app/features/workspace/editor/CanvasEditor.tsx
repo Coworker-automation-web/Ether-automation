@@ -1,17 +1,17 @@
 import { YJS } from "@ether/shared";
 import Collaboration from "@tiptap/extension-collaboration";
 import CollaborationCaret from "@tiptap/extension-collaboration-caret";
-import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
-import StarterKit from "@tiptap/starter-kit";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { useEffect, useMemo } from "react";
 import type { CollabConnection } from "../../../lib/collab/types";
 import type { CurrentUser, DocNode } from "../../../lib/contracts";
 import { colorForUser } from "../../../lib/collab/colors";
 import { toDocNode, toJsonContent } from "../../../lib/doc";
 import { attributionName } from "../../ai/attribution";
-import { AiBlock } from "./aiBlock";
 import styles from "./editor.module.css";
+import { createBaseExtensions } from "./extensions";
 import type { EditorHandle, EditorViewState } from "./handle";
+import { aiBlockTransaction } from "./insertAiBlock";
 
 export interface CanvasEditorProps {
   readonly connection: CollabConnection;
@@ -31,21 +31,13 @@ function createHandle(editor: Editor): EditorHandle {
       const { doc } = editor.state;
       return doc.textBetween(0, doc.content.size, "\n\n", "\n");
     },
-    insertAiBlock(blocks, requestedBy) {
+    insertAiBlock(insertion) {
       if (!editor.isEditable) return false;
-      const { $to } = editor.state.selection;
-      // After the top-level block under the cursor: AI text is always a new block, never over user text.
-      const pos = $to.depth >= 1 ? $to.after(1) : editor.state.doc.content.size;
-      const node: JSONContent = {
-        type: "aiBlock",
-        attrs: { requestedBy: attributionName(requestedBy) },
-        content: blocks.length > 0 ? blocks.map(toJsonContent) : [{ type: "paragraph" }],
-      };
-      try {
-        return editor.chain().insertContentAt(pos, node).run();
-      } catch {
-        return false;
-      }
+      const tr = aiBlockTransaction(editor.state, insertion);
+      if (tr === null) return false;
+      // The one and only write for a generation: a single transaction, so one Yjs update.
+      editor.view.dispatch(tr);
+      return true;
     },
     focus() {
       editor.commands.focus("end");
@@ -57,16 +49,7 @@ function createHandle(editor: Editor): EditorHandle {
 export default function CanvasEditor({ connection, user, editable, onReady, onViewState }: CanvasEditorProps) {
   const extensions = useMemo(
     () => [
-      StarterKit.configure({
-        // Yjs owns undo/redo; the prototype's palette styles h2/h3 only; no links or underline in the vocabulary.
-        undoRedo: false,
-        heading: { levels: [2, 3] },
-        link: false,
-        underline: false,
-        strike: false,
-        horizontalRule: false,
-      }),
-      AiBlock,
+      ...createBaseExtensions(),
       Collaboration.configure({ document: connection.doc, field: YJS.TEXT_FRAGMENT }),
       CollaborationCaret.configure({
         provider: connection.provider,

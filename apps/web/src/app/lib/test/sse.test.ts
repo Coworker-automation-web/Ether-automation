@@ -70,3 +70,39 @@ describe("parseSseStream", () => {
     expect(events[0]?.event).toBe("error");
   });
 });
+
+describe("parseSseStream: UTF-8 split across network chunks", () => {
+  // 2-byte (é), 3-byte (日, ✓), 4-byte (😀) and a ZWJ sequence: every byte offset is a possible chunk boundary.
+  const text = "café 日本 ✓ 😀 👨\u200d👩\u200d👧 end";
+  const wire = enc.encode(`event: text\ndata: ${JSON.stringify({ text })}\n\nevent: done\ndata: {}\n\n`);
+
+  function bytesStream(pieces: Uint8Array[]): ReadableStream<Uint8Array> {
+    return new ReadableStream({
+      start(controller) {
+        for (const piece of pieces) controller.enqueue(piece);
+        controller.close();
+      },
+    });
+  }
+
+  const textOf = (events: Awaited<ReturnType<typeof collect>>): string =>
+    events.flatMap((e) => (e.event === "text" ? [e.data.text] : [])).join("");
+
+  it("decodes identically wherever the stream is cut in two", async () => {
+    for (let cut = 1; cut < wire.length; cut++) {
+      const events = await collect(bytesStream([wire.slice(0, cut), wire.slice(cut)]));
+      expect(textOf(events), `cut at byte ${cut}`).toBe(text);
+    }
+  });
+
+  it("decodes identically one byte at a time", async () => {
+    const events = await collect(bytesStream(Array.from(wire, (byte) => Uint8Array.of(byte))));
+    expect(textOf(events)).toBe(text);
+    expect(events.at(-1)?.event).toBe("done");
+  });
+
+  it("never emits a replacement character for a character that merely straddled two chunks", async () => {
+    const events = await collect(bytesStream([wire.slice(0, 20), wire.slice(20, 21), wire.slice(21)]));
+    expect(textOf(events)).not.toContain("\ufffd");
+  });
+});

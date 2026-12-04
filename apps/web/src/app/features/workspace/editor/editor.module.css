@@ -90,6 +90,13 @@
 }
 
 /* AI output: a gold rule and a small label, in the prototype's accent and muted text colors. */
+/* Links exist for AI output (absolute http/https only). The prototype has none, so they take the text colour and an underline. */
+.editorArea :global(.ProseMirror) a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .aiBlock {
   border-left: 2px solid var(--accent-gold);
   padding-left: 14px;

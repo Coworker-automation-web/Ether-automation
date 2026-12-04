@@ -1,65 +1,52 @@
-import { ERROR_STATUS, type AiGenerateInput } from "@ether/shared";
+import type { AiGenerateInput } from "@ether/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useApi } from "../../lib/client/context";
-import { describeError, fromApiError, isAbortError } from "../../lib/errors";
+import type { ErrorDescription } from "../../lib/errors";
 import { queryKeys } from "../../lib/queries";
-import { generationReducer, initialGeneration, type GenerationState } from "./generation";
+import {
+  createGenerationController,
+  type GenerationOutcome,
+  type GenerationStatus,
+} from "./generation";
 
 export interface UseGenerate {
-  readonly state: GenerationState;
-  /** Resolves with the full text on success, or null when the run failed or was cancelled. */
-  run(input: AiGenerateInput): Promise<string | null>;
-  dismissError(): void;
+  /**
+   * Streams one generation. Resolves once, with the finished text (`done`), or why there is none.
+   * It never writes to the document: the caller inserts the text, once, from this result.
+   */
+  start(input: AiGenerateInput): Promise<GenerationOutcome>;
+  /** Aborts the request (AbortController) and drops partial output. */
+  cancel(): void;
+  /** Back to idle: dismisses an error, hides the preview of a finished run. */
+  reset(): void;
+  status: GenerationStatus;
+  /** Text streamed so far. Render it as a React text node, never as HTML, and never in the Y.Doc. */
+  preview: string;
+  /** Set when `status` is `error`: network failure, `ai_limit_reached` (with `resetAt`), or a stream error. */
+  error: ErrorDescription | null;
 }
 
 export function useGenerate(): UseGenerate {
   const api = useApi();
   const client = useQueryClient();
-  const [state, dispatch] = useReducer(generationReducer, initialGeneration);
-  const controllerRef = useRef<AbortController | null>(null);
-
-  useEffect(
-    () => () => {
-      controllerRef.current?.abort();
-    },
-    [],
-  );
-
-  const run = useCallback(
-    async (input: AiGenerateInput): Promise<string | null> => {
-      controllerRef.current?.abort();
-      const controller = new AbortController();
-      controllerRef.current = controller;
-      dispatch({ type: "start" });
-
-      let text = "";
-      try {
-        for await (const event of api.generate(input, controller.signal)) {
-          if (event.event === "text") {
-            text += event.data.text;
-            dispatch({ type: "chunk", text: event.data.text });
-          } else if (event.event === "error") {
-            dispatch({ type: "fail", error: describeError(fromApiError(event.data, ERROR_STATUS[event.data.error.code])) });
-            return null;
-          } else {
-            break;
-          }
-        }
-      } catch (err) {
-        if (isAbortError(err) || controller.signal.aborted) return null;
-        dispatch({ type: "fail", error: describeError(err) });
-        return null;
-      } finally {
-        void client.invalidateQueries({ queryKey: queryKeys.aiUsage() });
-      }
-
-      dispatch({ type: "reset" });
-      return text;
-    },
+  const controller = useMemo(
+    () =>
+      createGenerationController({
+        generate: (input, signal) => api.generate(input, signal),
+        onSettled: () => void client.invalidateQueries({ queryKey: queryKeys.aiUsage() }),
+      }),
     [api, client],
   );
+  useEffect(() => () => controller.dispose(), [controller]);
 
-  const dismissError = useCallback(() => dispatch({ type: "reset" }), []);
-  return { state, run, dismissError };
+  const state = useSyncExternalStore(controller.subscribe, controller.getState, controller.getState);
+  return {
+    start: controller.start,
+    cancel: controller.cancel,
+    reset: controller.reset,
+    status: state.status,
+    preview: state.preview,
+    error: state.error,
+  };
 }

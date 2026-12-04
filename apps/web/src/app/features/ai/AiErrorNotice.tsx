@@ -5,12 +5,12 @@ import styles from "./ai.module.css";
 export interface AiErrorNoticeProps {
   readonly error: ErrorDescription;
   readonly onDismiss: () => void;
-  /** Offered only for ai_limit_reached when the caller may add an organisation key. */
-  readonly onAddKey?: (() => void) | undefined;
+  /** The org settings route. Passed only when the caller may add an organisation key; shown for ai_limit_reached. */
+  readonly addKeyHref?: string | undefined;
 }
 
 /** Designed failure state for generation: what happened, when it resets, and the one useful next step. */
-export function AiErrorNotice({ error, onDismiss, onAddKey }: AiErrorNoticeProps) {
+export function AiErrorNotice({ error, onDismiss, addKeyHref }: AiErrorNoticeProps) {
   const reset = error.resetAt === undefined ? null : formatResetTime(error.resetAt);
   return (
     <div className={styles["alert"]} role="alert">
@@ -18,10 +18,10 @@ export function AiErrorNotice({ error, onDismiss, onAddKey }: AiErrorNoticeProps
         <span className={styles["alertStrong"]}>{error.message}</span>
         {reset !== null && <span> It resets at {reset}.</span>}
       </div>
-      {error.suggestAddKey && onAddKey !== undefined && (
-        <button type="button" className={styles["alertAction"]} onClick={onAddKey}>
-          Add an organisation key
-        </button>
+      {error.suggestAddKey && addKeyHref !== undefined && (
+        <a className={styles["alertAction"]} href={addKeyHref}>
+          Add your own key
+        </a>
       )}
       <button type="button" className={styles["alertAction"]} onClick={onDismiss}>
         Dismiss

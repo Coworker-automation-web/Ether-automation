@@ -1,4 +1,4 @@
-import type { AiAgent, AiTool } from "@ether/shared";
+import { AI_AGENTS, type AiAgent, type AiTool } from "@ether/shared";
 import type { UiTool } from "../../lib/contracts";
 
 export interface ToolOption {
@@ -42,6 +42,27 @@ export const AGENTS: readonly AgentOption[] = [
 
 export function agentOption(agent: AiAgent): AgentOption {
   return AGENTS.find((a) => a.value === agent) ?? AGENTS[0]!;
+}
+
+export interface GenerateGate {
+  readonly available: boolean;
+  /** Why not, in words for a tooltip or toast. */
+  readonly reason: string | undefined;
+}
+
+/**
+ * Whether Generate may run: the caller's `ai.run` right (from the shared permission table, via
+ * capabilitiesFor) and a tool the backend can generate for.
+ */
+export function generateGate(canRunAi: boolean, tool: UiTool): GenerateGate {
+  if (!canRunAi) return { available: false, reason: "Your role can't use AI in this workspace" };
+  if (toAiTool(tool) === null) return { available: false, reason: `${toolOption(tool).label} isn't available yet` };
+  return { available: true, reason: undefined };
+}
+
+/** The route that served a request, as stored on the AI block: a known agent route, else the one that was asked for. */
+export function agentRoute(served: string | undefined, requested: AiAgent): AiAgent {
+  return AI_AGENTS.find((agent) => agent === served) ?? requested;
 }
 
 const DONE_TOAST: Record<AiTool, string> = {

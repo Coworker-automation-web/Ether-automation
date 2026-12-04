@@ -1,8 +1,6 @@
 import { MAX_PROMPT_CHARS, type AiUsageResponse } from "@ether/shared";
 import { describe, expect, it } from "vitest";
-import { ApiError, describeError } from "../../lib/errors";
 import { attributionLabel, attributionName, MAX_ATTRIBUTION_NAME } from "./attribution";
-import { generationReducer, initialGeneration } from "./generation";
 import { composePrompt, docToPlainText } from "./prompt";
 import { usageLabel } from "./UsageBadge";
 
@@ -61,30 +59,6 @@ describe("attribution", () => {
 
   it("keeps markup characters as inert text", () => {
     expect(attributionName("<b>Eve</b>")).toBe("<b>Eve</b>");
-  });
-});
-
-describe("generationReducer", () => {
-  it("accumulates chunks only while streaming", () => {
-    let s = generationReducer(initialGeneration, { type: "chunk", text: "ignored" });
-    expect(s).toEqual({ status: "idle" });
-    s = generationReducer(s, { type: "start" });
-    s = generationReducer(s, { type: "chunk", text: "a" });
-    s = generationReducer(s, { type: "chunk", text: "b" });
-    expect(s).toEqual({ status: "streaming", text: "ab" });
-  });
-
-  it("discards partial output on failure and resets", () => {
-    const error = describeError(new ApiError("ai_limit_reached", "m", { resetAt: 1 }));
-    let s = generationReducer({ status: "streaming", text: "partial" }, { type: "fail", error });
-    expect(s).toEqual({ status: "error", error });
-    s = generationReducer(s, { type: "reset" });
-    expect(s).toEqual({ status: "idle" });
-  });
-
-  it("restarts cleanly after an error", () => {
-    const error = describeError(new Error("x"));
-    expect(generationReducer({ status: "error", error }, { type: "start" })).toEqual({ status: "streaming", text: "" });
   });
 });
 

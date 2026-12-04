@@ -1,9 +1,9 @@
-import { can } from "@ether/shared";
+import { can, ROLES } from "@ether/shared";
 import { describe, expect, it } from "vitest";
 import type { WorkspaceAccess } from "../../lib/contracts";
 import { authzContext, capabilitiesFor, resolveWorkspace } from "./access";
 import { canvasMessage } from "./canvasState";
-import { AGENTS, agentOption, DEFAULT_PLACEHOLDER, doneMessage, TOOLS, toAiTool, toolOption } from "./tools";
+import { AGENTS, agentOption, agentRoute, DEFAULT_PLACEHOLDER, doneMessage, generateGate, TOOLS, toAiTool, toolOption } from "./tools";
 
 const org = (role: WorkspaceAccess["role"], extra: Partial<WorkspaceAccess> = {}): WorkspaceAccess => ({
   workspaceId: "w1",
@@ -114,5 +114,41 @@ describe("resolveWorkspace", () => {
   it("is null when the user is not in that organisation", () => {
     expect(resolveWorkspace(me, "other", "w9")).toBeNull();
     expect(resolveWorkspace({ ...me, memberships: [] }, "o1", "w9")).toBeNull();
+  });
+});
+
+describe("generateGate (ai.run, from the shared permission table)", () => {
+  it("agrees with can(role, 'ai.run') for every role", () => {
+    for (const role of ROLES) {
+      const allowed = can(role, "ai.run", authzContext(org(role)));
+      expect(capabilitiesFor(org(role)).canRunAi, role).toBe(allowed);
+      expect(generateGate(allowed, "write").available, role).toBe(allowed);
+    }
+  });
+
+  it("closes Generate for a viewer, with a reason a tooltip can show", () => {
+    const viewer = capabilitiesFor(org("viewer"));
+    expect(viewer.canRunAi).toBe(false);
+    expect(generateGate(viewer.canRunAi, "write")).toEqual({ available: false, reason: "Your role can't use AI in this workspace" });
+  });
+
+  it("is open for a role that may run AI", () => {
+    expect(generateGate(true, "write")).toEqual({ available: true, reason: undefined });
+    expect(generateGate(true, "plan").available).toBe(true);
+    expect(generateGate(true, "blueprint").available).toBe(true);
+  });
+
+  it("explains a tool that cannot generate yet, only once the role allows it", () => {
+    expect(generateGate(true, "image")).toEqual({ available: false, reason: "Generate Image isn't available yet" });
+    expect(generateGate(false, "image").reason).toBe("Your role can't use AI in this workspace");
+  });
+});
+
+describe("agentRoute", () => {
+  it("keeps a known route name from the server and otherwise the requested one, never a model id", () => {
+    expect(agentRoute("fast", "default")).toBe("fast");
+    expect(agentRoute(undefined, "creative")).toBe("creative");
+    expect(agentRoute("gemini-2.5-pro", "research")).toBe("research");
+    expect(agentRoute("<script>", "default")).toBe("default");
   });
 });

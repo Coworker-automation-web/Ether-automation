@@ -1,3 +1,4 @@
+import { ROLES, type Role } from "@ether/shared";
 import type { RuntimeConfig } from "../config";
 import type { ConnectCollab } from "../collab/types";
 import { createHttpApi } from "./http";
@@ -8,9 +9,16 @@ export { createHttpApi } from "./http";
 
 let sharedMockFetch: Promise<typeof fetch> | undefined;
 
+/** Mock mode only: `?mockRole=viewer` (or editor, member, admin) signs the demo user in with that role. */
+function mockRoleFromUrl(): Role | undefined {
+  if (typeof window === "undefined") return undefined;
+  const wanted = new URLSearchParams(window.location.search).get("mockRole");
+  return ROLES.find((role) => role === wanted);
+}
+
 /** One in-memory "server" per page. It loads on first use, so it never weighs on the app shell. */
 const lazyMockFetch: typeof fetch = async (input, init) => {
-  sharedMockFetch ??= import("../mock").then((m) => m.createMockFetch());
+  sharedMockFetch ??= import("../mock").then((m) => m.createMockFetch({ role: mockRoleFromUrl() }));
   return (await sharedMockFetch)(input, init);
 };
 
