@@ -7,7 +7,11 @@
     "dev": "astro dev",
     "build": "astro build",
     "typecheck": "astro check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test -c playwright/playwright.config.ts",
+    "test:e2e:baselines": "node playwright/capture-baselines.mjs",
+    "test:lh": "astro build && lhci autorun --config=lighthouse/lighthouserc.cjs",
+    "size": "astro build && node lighthouse/size.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^4.4.2",
@@ -36,8 +40,13 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@lhci/cli": "^0.16.1",
+    "@playwright/test": "~1.63.0",
+    "@types/node": "^22.20.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "playwright-core": "1.63.0",
     "typescript": "^5.7.0",
     "vitest": "^3.2.7"
   }

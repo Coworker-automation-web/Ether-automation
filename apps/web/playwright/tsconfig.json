@@ -1,0 +1,6 @@
+{
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": { "noEmit": true, "types": ["node"] },
+  "include": ["./**/*.ts", "./**/*.mjs"],
+  "exclude": ["baselines", "report", "results"]
+}

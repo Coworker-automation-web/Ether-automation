@@ -4,8 +4,10 @@ import Gallery from './_Gallery';
 import WorkspaceScreen from './_WorkspaceScreen';
 
 // Dev-only: these routes exist under `astro dev` and emit no pages in `astro build`.
+// The e2e build (playwright/serve.mjs) sets PUBLIC_E2E_PAGES=1 so the tests can reach them.
 export function getStaticPaths() {
-  return import.meta.env.DEV ? [{ params: { slug: 'components' } }, { params: { slug: 'workspace' } }] : [];
+  const enabled = import.meta.env.DEV || import.meta.env.PUBLIC_E2E_PAGES === '1';
+  return enabled ? [{ params: { slug: 'components' } }, { params: { slug: 'workspace' } }] : [];
 }
 
 const { slug } = Astro.params;

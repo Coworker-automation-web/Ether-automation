@@ -35,8 +35,28 @@ const navItems: SidebarNavItem[] = [
       />
       <div class={shell.main}>
         <Topbar initials="V" />
-        <AppRoutes client:only="react" />
+        <main class="content">
+          <h1 class="sr-only">Workspaces</h1>
+          <AppRoutes client:only="react" />
+        </main>
       </div>
     </div>
   </body>
 </html>
+
+<style>
+  .content {
+    flex: 1;
+    min-width: 0;
+  }
+  /* Page heading for assistive tech until the routes render their own visible h1. */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
