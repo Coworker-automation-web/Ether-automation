@@ -72,6 +72,15 @@ The UI may hide controls with `can()`; that is a convenience, never the enforcem
 
 Malformed, unknown and revoked role keys all answer `key_invalid` (no enumeration).
 
+## Request/response details (built routes)
+- **Sign-in:** `GET /api/auth/google[?next=/path]` redirects to Google (PKCE S256, state, nonce in a 10-minute `__Host-ether_oauth` cookie). The callback always ends in a 302: success to `APP_ORIGIN` + `next` (same-site paths only, default `/app`); failure to `/login?error=<code>` with `code` one of `access_denied`, `invalid_state`, `auth_failed`, `email_unverified`. Missing server config is a JSON 500 `internal`. `POST /api/auth/logout` is 204.
+- **`PATCH /api/profile`** body `{name}` returns `{user}` (`updateProfileResponseSchema`). It only ever changes the session's own user.
+- **`PATCH /api/orgs/:orgId/members/:userId/role`** body `{role, aiKeyDelegated?}`: `role` is always sent; `aiKeyDelegated` applies to executives only (omit = keep; reset to false for any other role). Members carry `aiKeyDelegated`. Targeting the Admin answers 409 `last_admin`; so does removing the Admin (`DELETE .../members/:userId`, 204).
+- **`POST /api/orgs/:orgId/admin/transfer`** body `{toUserId}`: the target must be another active Executive, else 422 `invalid_transfer_target`. The old Admin becomes an Executive.
+- **`POST /api/orgs/join`** checks in this order: unknown/malformed/revoked key → `key_invalid`; already an active member → `already_member` (key not consumed); expired → `key_expired`; used up → `key_exhausted`. A removed member may rejoin with a fresh key. Creating an org is 201; minting a key is 201 and the only time the plaintext is sent (`Cache-Control: no-store`); revoking is 204 and idempotent.
+- **Uploads** (`POST /api/orgs/:orgId/public-workspace/uploads`): `multipart/form-data`, field `file` (required), `visibility` = `private` (default) | `published`. Allowed types, checked against the file's bytes: PNG, JPEG, GIF, WebP, PDF, and UTF-8 `text/plain|markdown|csv`. Larger than `MAX_UPLOAD_BYTES` → 413; wrong or disallowed type → 400 `validation`. JSON bodies over 16 KB → 413.
+- Personal workspaces: at most 50 per user (409 `conflict` beyond that).
+
 ## Sessions and Origin
 Cookie `__Host-ether_session` (HttpOnly, Secure, SameSite=Lax, 30 days, sliding). Same origin for web and API. Every `POST`/`PUT`/`PATCH`/`DELETE` and every WebSocket upgrade must carry `Origin` equal to the site origin; the browser does this on its own.
 

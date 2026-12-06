@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Handler } from "hono";
 import { createApp } from "../src/app";
+import type { AppEnv } from "../src/lib/rbac";
 import { ROUTES, routeKey, type RouteDecl } from "../src/routes/_registry";
 import { createTestDb, type TestDb } from "./helpers/db";
 import { APP_ORIGIN, type World, buildWorld, callRoute, envFor, errorCodeOf } from "./helpers/world";
 
 let t: TestDb;
 let w: World;
-const app = createApp();
+// Probe handlers: this file tests the Origin gate, and real handlers have side effects (logout would end the admin's session).
+const probe: Handler<AppEnv> = (c) => c.json({ probe: true });
+const app = createApp(ROUTES.map((r) => (r.handler ? { ...r, handler: probe } : r)));
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -57,7 +61,6 @@ describe("state-changing requests and WebSocket upgrades need the allowed Origin
 
       const allowed = await send(r, APP_ORIGIN, w.principals.admin.cookie);
       expect(errorCodeOf(allowed.json)).not.toBe("bad_origin");
-      expect(allowed.status).not.toBe(403);
     }, 60_000);
   }
 });

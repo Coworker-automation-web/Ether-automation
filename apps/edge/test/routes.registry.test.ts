@@ -125,10 +125,10 @@ describe("rate limits are attached by the registry", () => {
     const r = find("org.join");
     const statuses: number[] = [];
     for (let i = 0; i < 11; i++) statuses.push((await callRoute(app, env, r, { cookie: w.principals.viewer.cookie, workspaceId: w.publicWorkspaceId, orgId: w.orgId })).status);
-    expect(statuses.slice(0, 10).every((s) => s === 501)).toBe(true);
+    expect(statuses.slice(0, 10).every((s) => s !== 429)).toBe(true); // the handler answers (key_invalid for an empty body)
     expect(statuses[10]).toBe(429);
     // Another user is unaffected.
-    expect((await callRoute(app, env, r, { cookie: w.principals.member.cookie, workspaceId: w.publicWorkspaceId, orgId: w.orgId })).status).toBe(501);
+    expect((await callRoute(app, env, r, { cookie: w.principals.member.cookie, workspaceId: w.publicWorkspaceId, orgId: w.orgId })).status).not.toBe(429);
   });
 
   it("auth.start is limited per IP and answers with a typed 429", async () => {
@@ -136,7 +136,7 @@ describe("rate limits are attached by the registry", () => {
     const app = createApp();
     const env = envFor(t);
     const hit = () => app.request("/api/auth/google", { headers: { "cf-connecting-ip": "203.0.113.9" } }, env);
-    for (let i = 0; i < 20; i++) expect((await hit()).status).toBe(501);
+    for (let i = 0; i < 20; i++) expect((await hit()).status).not.toBe(429);
     const res = await hit();
     expect(res.status).toBe(429);
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThanOrEqual(1);
@@ -144,7 +144,7 @@ describe("rate limits are attached by the registry", () => {
     expect(errorCodeOf(body)).toBe("rate_limited");
     expect((body as { error: { resetAt: number } }).error.resetAt).toBeGreaterThan(0);
     const other = await app.request("/api/auth/google", { headers: { "cf-connecting-ip": "203.0.113.10" } }, env);
-    expect(other.status).toBe(501);
+    expect(other.status).not.toBe(429);
   });
 
   it("every limited route is public-auth, join or AI", () => {

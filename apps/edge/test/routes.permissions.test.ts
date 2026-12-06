@@ -1,6 +1,8 @@
 import { PERMISSIONS, can } from "@ether/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../src/app";
+import type { Handler } from "hono";
+import type { AppEnv } from "../src/lib/rbac";
 import { ROUTES, routeKey, ruleOf, workspaceSource, type RouteDecl } from "../src/routes/_registry";
 import { createTestDb, type TestDb } from "./helpers/db";
 import { type Principal, type World, buildWorld, callRoute, envFor, errorCodeOf, passStatus } from "./helpers/world";
@@ -19,7 +21,14 @@ import { type Principal, type World, buildWorld, callRoute, envFor, errorCodeOf,
 
 let t: TestDb;
 let w: World;
-const app = createApp();
+/**
+ * Real handlers answer with their own 400/404/409 for junk input, which would be indistinguishable from a
+ * guard's 404. So the matrix swaps every built handler for a probe: the guards (derived by mountRoutes
+ * from each route's Action) are the real thing, the probe only proves "the guards let this caller through".
+ * Each handler's own behaviour is covered by its feature tests.
+ */
+const probe: Handler<AppEnv> = (c) => c.json({ probe: true });
+const app = createApp(ROUTES.map((r) => (r.handler ? { ...r, handler: probe } : r)));
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -121,6 +130,25 @@ describe("every registered route answers exactly as can() says", () => {
 });
 
 describe("matrix sanity", () => {
+  it("pins the routes that are still 501 stubs (shrinks as steps land)", () => {
+    const stubs = ROUTES.filter((r) => !r.handler).map(routeKey).sort();
+    expect(stubs).toEqual(
+      [
+        "DELETE /api/orgs/:orgId/ai-keys",
+        "GET /api/ai/usage",
+        "GET /api/orgs/:orgId/ai-keys",
+        "GET /api/workspaces/:workspaceId/history",
+        "GET /api/ws/:workspaceId",
+        "POST /api/ai/generate",
+        "POST /api/ai/summarize",
+        "POST /api/orgs/:orgId/ai-keys/test",
+        "POST /api/workspaces/:workspaceId/history",
+        "POST /api/workspaces/:workspaceId/history/:snapshotId/restore",
+        "PUT /api/orgs/:orgId/ai-keys",
+      ].sort(),
+    );
+  });
+
   it("covers every action in the shared table and every route kind", () => {
     const actions = new Set(ROUTES.map((r) => r.action));
     for (const a of Object.keys(PERMISSIONS)) expect(actions.has(a as never), `no route for ${a}`).toBe(true);

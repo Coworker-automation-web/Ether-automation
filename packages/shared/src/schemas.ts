@@ -53,6 +53,7 @@ export const meResponseSchema = z.object({
 });
 
 export const updateProfileSchema = z.object({ name: z.string().trim().min(1).max(80) });
+export const updateProfileResponseSchema = z.object({ user: userSchema });
 
 // ---------- Orgs ----------
 export const orgSchema = z.object({
@@ -78,10 +79,16 @@ export const memberSchema = z.object({
   picture: z.string().url().nullable(),
   role: roleSchema,
   joinedAt: unixSeconds,
+  /** Executives only: whether the Admin delegated AI-key management. The server always sends it. */
+  aiKeyDelegated: z.boolean().optional(),
 });
 export const membersResponseSchema = z.object({ members: z.array(memberSchema) });
 
-export const changeRoleSchema = z.object({ role: assignableRoleSchema });
+/**
+ * `role` is always sent. `aiKeyDelegated` only applies when the resulting role is executive; omit it to
+ * keep the current delegation (it is reset to false whenever the role is not executive).
+ */
+export const changeRoleSchema = z.object({ role: assignableRoleSchema, aiKeyDelegated: z.boolean().optional() });
 export const changeRoleResponseSchema = z.object({ member: memberSchema });
 
 export const transferAdminSchema = z.object({ toUserId: idSchema });

@@ -3,6 +3,10 @@ import type { Context, Handler, Hono, MiddlewareHandler } from "hono";
 import type { H } from "hono/types";
 import { RATE_LIMITS, rateLimit } from "../lib/rate-limit";
 import { type AppEnv, requireOrgRole, requireSession, requireWorkspaceAccess } from "../lib/rbac";
+import { authHandlers, defaultAuthDeps, me, updateProfile, type AuthDeps } from "./auth";
+import { changeRole, createOrg, joinOrg, listKeys, listMembers, mintKey, readPublicWorkspace, removeMember, revokeKey, transferAdmin } from "./orgs";
+import { createPersonal, listPersonal } from "./personal";
+import { uploadToPublicWorkspace } from "./uploads";
 
 /**
  * THE route registry. The app mounts API routes only through `mountRoutes`, and `mountRoutes` builds
@@ -30,34 +34,37 @@ const notImplemented: Handler<AppEnv> = (c) => c.json(errorBody("internal", "Not
 /** The only routes allowed to exist without a product Action. Tests pin this list. */
 export const INFRA_ROUTES = ["GET /api/health"] as const;
 
-export const ROUTES: readonly RouteDecl[] = [
+/** Routes with their handlers. `deps` lets tests inject a fake Google; production uses the defaults. */
+export function buildRoutes(deps: Partial<AuthDeps> = {}): readonly RouteDecl[] {
+  const auth = authHandlers({ ...defaultAuthDeps(), ...deps });
+  return [
   { method: "GET", path: "/api/health", action: "infra.public", handler: (c) => c.json({ ok: true }) },
 
   // Authentication
-  { method: "GET", path: "/api/auth/google", action: "auth.start", rateLimit: "authStart" },
-  { method: "GET", path: "/api/auth/google/callback", action: "auth.callback", rateLimit: "authStart" },
-  { method: "POST", path: "/api/auth/logout", action: "auth.logout" },
-  { method: "GET", path: "/api/me", action: "me.read" },
-  { method: "PATCH", path: "/api/profile", action: "profile.update" },
+  { method: "GET", path: "/api/auth/google", action: "auth.start", rateLimit: "authStart", handler: auth.start },
+  { method: "GET", path: "/api/auth/google/callback", action: "auth.callback", rateLimit: "authStart", handler: auth.callback },
+  { method: "POST", path: "/api/auth/logout", action: "auth.logout", handler: auth.logout },
+  { method: "GET", path: "/api/me", action: "me.read", handler: me },
+  { method: "PATCH", path: "/api/profile", action: "profile.update", handler: updateProfile },
 
   // Organisations
-  { method: "POST", path: "/api/orgs", action: "org.create" },
-  { method: "POST", path: "/api/orgs/join", action: "org.join", rateLimit: "orgJoin" },
-  { method: "GET", path: "/api/orgs/:orgId/members", action: "members.list" },
-  { method: "DELETE", path: "/api/orgs/:orgId/members/:userId", action: "member.remove" },
-  { method: "PATCH", path: "/api/orgs/:orgId/members/:userId/role", action: "role.change" },
-  { method: "POST", path: "/api/orgs/:orgId/admin/transfer", action: "admin.transfer" },
-  { method: "GET", path: "/api/orgs/:orgId/keys", action: "key.list" },
-  { method: "POST", path: "/api/orgs/:orgId/keys", action: "key.mint" },
-  { method: "DELETE", path: "/api/orgs/:orgId/keys/:keyId", action: "key.revoke" },
+  { method: "POST", path: "/api/orgs", action: "org.create", handler: createOrg },
+  { method: "POST", path: "/api/orgs/join", action: "org.join", rateLimit: "orgJoin", handler: joinOrg },
+  { method: "GET", path: "/api/orgs/:orgId/members", action: "members.list", handler: listMembers },
+  { method: "DELETE", path: "/api/orgs/:orgId/members/:userId", action: "member.remove", handler: removeMember },
+  { method: "PATCH", path: "/api/orgs/:orgId/members/:userId/role", action: "role.change", handler: changeRole },
+  { method: "POST", path: "/api/orgs/:orgId/admin/transfer", action: "admin.transfer", handler: transferAdmin },
+  { method: "GET", path: "/api/orgs/:orgId/keys", action: "key.list", handler: listKeys },
+  { method: "POST", path: "/api/orgs/:orgId/keys", action: "key.mint", handler: mintKey },
+  { method: "DELETE", path: "/api/orgs/:orgId/keys/:keyId", action: "key.revoke", handler: revokeKey },
 
   // Organisation Public Workspace
-  { method: "GET", path: "/api/orgs/:orgId/public-workspace", action: "publicWorkspace.read" },
-  { method: "POST", path: "/api/orgs/:orgId/public-workspace/uploads", action: "publicWorkspace.upload" },
+  { method: "GET", path: "/api/orgs/:orgId/public-workspace", action: "publicWorkspace.read", handler: readPublicWorkspace },
+  { method: "POST", path: "/api/orgs/:orgId/public-workspace/uploads", action: "publicWorkspace.upload", handler: uploadToPublicWorkspace },
 
   // Personal workspaces
-  { method: "GET", path: "/api/personal/workspaces", action: "personal.list" },
-  { method: "POST", path: "/api/personal/workspaces", action: "personal.create" },
+  { method: "GET", path: "/api/personal/workspaces", action: "personal.list", handler: listPersonal },
+  { method: "POST", path: "/api/personal/workspaces", action: "personal.create", handler: createPersonal },
 
   // Live workspace, history, AI
   { method: "GET", path: "/api/ws/:workspaceId", action: "ws.connect" },
@@ -74,6 +81,9 @@ export const ROUTES: readonly RouteDecl[] = [
   { method: "DELETE", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage" },
   { method: "POST", path: "/api/orgs/:orgId/ai-keys/test", action: "aikey.manage" },
 ];
+}
+
+export const ROUTES: readonly RouteDecl[] = buildRoutes();
 
 // ---- derived facts (the tests use these too, so there is one definition) ----
 
