@@ -24,11 +24,13 @@ jobs:
       #   GOOGLE_CLIENT_ID
       #   GOOGLE_CLIENT_SECRET
       #   ENCRYPTION_KEY
+      # Optional secret: GEMINI_API_KEY (the shared platform AI key; without it only organisation keys work).
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       # Repository VARIABLES (not secret): the D1 database id and the public site origin.
       D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
       APP_ORIGIN: ${{ vars.APP_ORIGIN }}
@@ -75,3 +77,12 @@ jobs:
           for name in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET ENCRYPTION_KEY; do
             printf '%s' "${!name}" | pnpm exec wrangler secret put "$name"
           done
+
+      - name: Set optional platform AI key
+        working-directory: apps/edge
+        run: |
+          if [ -n "${GEMINI_API_KEY}" ]; then
+            printf '%s' "${GEMINI_API_KEY}" | pnpm exec wrangler secret put GEMINI_API_KEY
+          else
+            echo "GEMINI_API_KEY not set: AI works only with organisation keys."
+          fi

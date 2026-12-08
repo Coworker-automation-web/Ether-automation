@@ -1,5 +1,6 @@
 import type { Context, Env as HonoEnv, MiddlewareHandler } from "hono";
 import { errorResponse } from "./http";
+import { hitQuota } from "./quota";
 import { nowSeconds } from "./time";
 
 export interface RateLimitResult {
@@ -13,11 +14,7 @@ export interface RateLimiter {
   hit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult>;
 }
 
-/**
- * TODO(phase 2/5): replace with a Durable Object (QuotaGuard) limiter. This in-memory version
- * is per isolate, so it only slows a single noisy connection; it is NOT a global limit.
- * Cloudflare's own rate-limiting rules should front /api/auth/* and /api/orgs/join in production.
- */
+/** Per-isolate fallback for tests and local use without the QuotaGuard binding. NOT a global limit. */
 export class InMemoryRateLimiter implements RateLimiter {
   private readonly windows = new Map<string, { count: number; resetAt: number }>();
 
@@ -38,16 +35,29 @@ export class InMemoryRateLimiter implements RateLimiter {
   }
 }
 
-let limiter: RateLimiter = new InMemoryRateLimiter();
-export function setRateLimiter(next: RateLimiter): void {
-  limiter = next;
+/** The production limiter: counters live in the QuotaGuard Durable Object, so the limit is global. */
+export class QuotaGuardLimiter implements RateLimiter {
+  constructor(private readonly ns: DurableObjectNamespace) {}
+  hit(key: string, limit: number, windowSeconds: number): Promise<RateLimitResult> {
+    return hitQuota(this.ns, key, limit, windowSeconds);
+  }
 }
+
+const fallback = new InMemoryRateLimiter();
+let override: RateLimiter | null = null;
+/** Tests inject a limiter here; it wins over the binding. Pass null to restore the default. */
+export function setRateLimiter(next: RateLimiter | null): void {
+  override = next;
+}
+const limiterFor = (env: { QUOTA_GUARD?: DurableObjectNamespace }): RateLimiter =>
+  override ?? (env.QUOTA_GUARD ? new QuotaGuardLimiter(env.QUOTA_GUARD) : fallback);
 
 /** Starting budgets; tune with real traffic. */
 export const RATE_LIMITS = {
   authStart: { limit: 20, windowSeconds: 60 },
   orgJoin: { limit: 10, windowSeconds: 600 },
   aiGenerate: { limit: 30, windowSeconds: 60 },
+  aiKeyTest: { limit: 10, windowSeconds: 60 },
 } as const;
 
 export function rateLimit<E extends HonoEnv = HonoEnv>(
@@ -56,7 +66,14 @@ export function rateLimit<E extends HonoEnv = HonoEnv>(
   keyOf: (c: Context<E>) => string = (c) => c.req.header("cf-connecting-ip") ?? "unknown",
 ): MiddlewareHandler<E> {
   return async (c, next) => {
-    const result = await limiter.hit(`${name}:${keyOf(c)}`, budget.limit, budget.windowSeconds);
+    let result: RateLimitResult;
+    try {
+      result = await limiterFor((c.env ?? {}) as { QUOTA_GUARD?: DurableObjectNamespace }).hit(`${name}:${keyOf(c)}`, budget.limit, budget.windowSeconds);
+    } catch (err) {
+      // A counter outage must not lock everyone out of sign-in; AI cost is protected separately (fail closed).
+      console.error("rate limiter unavailable", err instanceof Error ? err.name : "unknown");
+      return next();
+    }
     if (!result.allowed) {
       c.header("Retry-After", String(Math.max(1, result.resetAt - nowSeconds())));
       return errorResponse(c, "rate_limited", "Too many requests, try again shortly", result.resetAt);

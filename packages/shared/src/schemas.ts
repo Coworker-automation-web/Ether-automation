@@ -165,7 +165,18 @@ export const snapshotSchema = z.object({
   bytes: z.number().int().nonnegative(),
   created_at: unixSeconds,
 });
-export const snapshotsResponseSchema = z.object({ snapshots: z.array(snapshotSchema) });
+export const HISTORY_PAGE_DEFAULT = 30;
+export const HISTORY_PAGE_MAX = 100;
+/** `before` is the `nextCursor` of the previous page (opaque). Newest first. */
+export const historyQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(HISTORY_PAGE_MAX).default(HISTORY_PAGE_DEFAULT),
+  before: z.string().min(1).max(160).optional(),
+});
+/** `nextCursor` is null on the last page. */
+export const snapshotsResponseSchema = z.object({
+  snapshots: z.array(snapshotSchema),
+  nextCursor: z.string().nullable().optional(),
+});
 
 export const nameVersionSchema = z.object({ title: z.string().trim().min(1).max(80) });
 export const nameVersionResponseSchema = z.object({ snapshot: snapshotSchema });
@@ -198,6 +209,8 @@ export const aiSummarizeSchema = z.object({ workspaceId: idSchema, snapshotId: i
 export const aiSummarizeResponseSchema = z.object({ summary: z.string(), summary_status: summaryStatusSchema });
 
 const usageCounterSchema = z.object({ used: z.number().int().nonnegative(), limit: z.number().int().nonnegative() });
+/** `orgId` is checked against the caller's active memberships; it only adds `orgGenerations`. */
+export const aiUsageQuerySchema = z.object({ orgId: idSchema.optional() });
 export const aiUsageResponseSchema = z.object({
   day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   generations: usageCounterSchema,
@@ -214,6 +227,8 @@ export const putAiKeySchema = z.object({ provider: aiProviderSchema, apiKey: z.s
 /** The browser only ever sees the last four characters. */
 export const aiKeyInfoSchema = z.object({ provider: aiProviderSchema, last4: z.string().length(4) });
 export const aiKeysResponseSchema = z.object({ keys: z.array(aiKeyInfoSchema) });
+/** Omit `apiKey` to test the stored key. A typed key is tested without being stored. */
+export const testAiKeySchema = z.object({ provider: aiProviderSchema.default("gemini"), apiKey: z.string().trim().min(20).max(256).optional() });
 export const testAiKeyResponseSchema = z.object({ ok: z.boolean(), message: z.string().optional() });
 
 // ---------- Inferred types ----------

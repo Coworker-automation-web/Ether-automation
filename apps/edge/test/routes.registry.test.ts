@@ -147,8 +147,8 @@ describe("rate limits are attached by the registry", () => {
     expect(other.status).not.toBe(429);
   });
 
-  it("every limited route is public-auth, join or AI", () => {
+  it("every limited route is public-auth, join, AI or the AI-key test", () => {
     const limited = ROUTES.filter((r) => r.rateLimit).map((r) => r.action).sort();
-    expect(limited).toEqual(["ai.run", "ai.summarize", "auth.callback", "auth.start", "org.join"]);
+    expect(limited).toEqual(["ai.run", "ai.summarize", "aikey.manage", "auth.callback", "auth.start", "org.join"]);
   });
 });

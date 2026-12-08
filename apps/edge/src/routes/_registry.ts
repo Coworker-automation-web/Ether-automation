@@ -3,9 +3,13 @@ import type { Context, Handler, Hono, MiddlewareHandler } from "hono";
 import type { H } from "hono/types";
 import { RATE_LIMITS, rateLimit } from "../lib/rate-limit";
 import { type AppEnv, requireOrgRole, requireSession, requireWorkspaceAccess } from "../lib/rbac";
+import { aiHandlers, type AiDeps } from "./ai";
+import { aiKeyHandlers } from "./aikeys";
+import { createGeminiProvider } from "../ai/gemini";
 import { authHandlers, defaultAuthDeps, me, updateProfile, type AuthDeps } from "./auth";
 import { changeRole, createOrg, joinOrg, listKeys, listMembers, mintKey, readPublicWorkspace, removeMember, revokeKey, transferAdmin } from "./orgs";
 import { createPersonal, listPersonal } from "./personal";
+import { connectWs, listHistory, nameVersion, restoreVersion } from "./rooms";
 import { uploadToPublicWorkspace } from "./uploads";
 
 /**
@@ -35,8 +39,11 @@ const notImplemented: Handler<AppEnv> = (c) => c.json(errorBody("internal", "Not
 export const INFRA_ROUTES = ["GET /api/health"] as const;
 
 /** Routes with their handlers. `deps` lets tests inject a fake Google; production uses the defaults. */
-export function buildRoutes(deps: Partial<AuthDeps> = {}): readonly RouteDecl[] {
-  const auth = authHandlers({ ...defaultAuthDeps(), ...deps });
+export function buildRoutes(deps: Partial<AuthDeps> & Partial<AiDeps> = {}): readonly RouteDecl[] {
+  const { aiProvider = (key: string) => createGeminiProvider(key), ...authDeps } = deps;
+  const auth = authHandlers({ ...defaultAuthDeps(), ...authDeps });
+  const ai = aiHandlers({ aiProvider });
+  const aiKeys = aiKeyHandlers({ aiProvider });
   return [
   { method: "GET", path: "/api/health", action: "infra.public", handler: (c) => c.json({ ok: true }) },
 
@@ -67,19 +74,19 @@ export function buildRoutes(deps: Partial<AuthDeps> = {}): readonly RouteDecl[] 
   { method: "POST", path: "/api/personal/workspaces", action: "personal.create", handler: createPersonal },
 
   // Live workspace, history, AI
-  { method: "GET", path: "/api/ws/:workspaceId", action: "ws.connect" },
-  { method: "GET", path: "/api/workspaces/:workspaceId/history", action: "history.list" },
-  { method: "POST", path: "/api/workspaces/:workspaceId/history", action: "name-version" },
-  { method: "POST", path: "/api/workspaces/:workspaceId/history/:snapshotId/restore", action: "restore" },
-  { method: "POST", path: "/api/ai/generate", action: "ai.run", rateLimit: "aiGenerate" },
-  { method: "POST", path: "/api/ai/summarize", action: "ai.summarize", rateLimit: "aiGenerate" },
-  { method: "GET", path: "/api/ai/usage", action: "ai.usage" },
+  { method: "GET", path: "/api/ws/:workspaceId", action: "ws.connect", handler: connectWs },
+  { method: "GET", path: "/api/workspaces/:workspaceId/history", action: "history.list", handler: listHistory },
+  { method: "POST", path: "/api/workspaces/:workspaceId/history", action: "name-version", handler: nameVersion },
+  { method: "POST", path: "/api/workspaces/:workspaceId/history/:snapshotId/restore", action: "restore", handler: restoreVersion },
+  { method: "POST", path: "/api/ai/generate", action: "ai.run", rateLimit: "aiGenerate", handler: ai.generate },
+  { method: "POST", path: "/api/ai/summarize", action: "ai.summarize", rateLimit: "aiGenerate", handler: ai.summarize },
+  { method: "GET", path: "/api/ai/usage", action: "ai.usage", handler: ai.usage },
 
   // Organisation AI keys (admin, or an executive holding the delegation)
-  { method: "GET", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage" },
-  { method: "PUT", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage" },
-  { method: "DELETE", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage" },
-  { method: "POST", path: "/api/orgs/:orgId/ai-keys/test", action: "aikey.manage" },
+  { method: "GET", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage", handler: aiKeys.list },
+  { method: "PUT", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage", handler: aiKeys.put },
+  { method: "DELETE", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage", handler: aiKeys.remove },
+  { method: "POST", path: "/api/orgs/:orgId/ai-keys/test", action: "aikey.manage", rateLimit: "aiKeyTest", handler: aiKeys.test },
 ];
 }
 

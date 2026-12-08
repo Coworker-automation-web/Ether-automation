@@ -104,7 +104,7 @@ describe("the Origin check is exact", () => {
     expect(res.status).toBe(403);
     expect(errorCodeOf(await res.json())).toBe("bad_origin");
     const ok = await app.request(`/api/ws/${w.publicWorkspaceId}`, { headers: { upgrade: "WebSocket", origin: APP_ORIGIN, cookie: w.principals.admin.cookie } }, envFor(t));
-    expect(ok.status).toBe(501); // past every guard; the room itself arrives in phase 3
+    expect(ok.status).toBe(200); // past every guard (a probe handler answers)
   });
 
   it("security headers are present on rejections too", async () => {

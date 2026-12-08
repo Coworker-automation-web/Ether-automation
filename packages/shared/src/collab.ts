@@ -32,7 +32,7 @@ export function canWriteRoom(role: RoomRole): boolean {
   return role === "owner" || roleAtLeast(role, "member");
 }
 
-/** WebSocket close codes. Clients must NOT auto-reconnect on 4401, 4403 or 4410. */
+/** WebSocket close codes. Clients must NOT auto-reconnect on 4401, 4403, 4410 or 4413. */
 export const WS_CLOSE = {
   unauthenticated: 4401,
   forbidden: 4403,
@@ -40,6 +40,8 @@ export const WS_CLOSE = {
   accessRevoked: 4410,
   /** Role changed while connected: reconnect to pick up the new access level. */
   roleChanged: 4409,
+  /** A message or the document exceeded the room's size limit; reconnecting would resend it. */
+  tooLarge: 4413,
 } as const;
 
 // ---------- SSE: POST /api/ai/generate ----------

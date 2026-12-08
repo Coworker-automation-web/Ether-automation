@@ -7,4 +7,6 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   ENCRYPTION_KEY?: string;
+  /** Platform Gemini key, used only when the organisation has no key of its own. */
+  GEMINI_API_KEY?: string;
 }

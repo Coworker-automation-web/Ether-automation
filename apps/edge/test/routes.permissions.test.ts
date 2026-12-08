@@ -130,23 +130,9 @@ describe("every registered route answers exactly as can() says", () => {
 });
 
 describe("matrix sanity", () => {
-  it("pins the routes that are still 501 stubs (shrinks as steps land)", () => {
+  it("no route is a 501 stub any more", () => {
     const stubs = ROUTES.filter((r) => !r.handler).map(routeKey).sort();
-    expect(stubs).toEqual(
-      [
-        "DELETE /api/orgs/:orgId/ai-keys",
-        "GET /api/ai/usage",
-        "GET /api/orgs/:orgId/ai-keys",
-        "GET /api/workspaces/:workspaceId/history",
-        "GET /api/ws/:workspaceId",
-        "POST /api/ai/generate",
-        "POST /api/ai/summarize",
-        "POST /api/orgs/:orgId/ai-keys/test",
-        "POST /api/workspaces/:workspaceId/history",
-        "POST /api/workspaces/:workspaceId/history/:snapshotId/restore",
-        "PUT /api/orgs/:orgId/ai-keys",
-      ].sort(),
-    );
+    expect(stubs).toEqual([]); // every declared route has a handler
   });
 
   it("covers every action in the shared table and every route kind", () => {

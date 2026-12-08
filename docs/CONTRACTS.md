@@ -95,7 +95,26 @@ Failures before the stream starts (auth, validation, limits) are ordinary JSON e
 ## WebSocket: `GET /api/ws/:workspaceId` (`wsPath`)
 Upgrade with the same session cookie and a valid `Origin`. The Worker authorises (`ws.connect`), **deletes any client-supplied `x-ether-*` headers**, then forwards `ROOM_HEADERS` to the room: `x-ether-user-id`, `x-ether-role` (`RoomRole` = a role, or `owner` for a personal workspace), `x-ether-workspace-id`. The room trusts them completely. Viewers receive updates and presence, but their document updates are dropped (`canWriteRoom`).
 
-Close codes (`WS_CLOSE`): `4401` unauthenticated, `4403` forbidden, `4410` membership removed while connected, `4409` role changed (reconnect to pick up the new access). Do **not** auto-reconnect on 4401, 4403 or 4410.
+Close codes (`WS_CLOSE`): `4401` unauthenticated, `4403` forbidden, `4410` membership removed while connected, `4409` role changed (reconnect to pick up the new access), `4413` a message (> 1 000 000 bytes) or the document (> 1 500 000 bytes) is too large. Do **not** auto-reconnect on 4401, 4403, 4410 or 4413 (4413 would resend the same data).
+
+**Framing** is standard y-protocols as spoken by `y-websocket`: byte 0 = `0` sync (step1/step2/update) or `1` awareness. The room sends sync step 1 on connect, answers step 1 with step 2, and echoes awareness to everyone including the sender (y-websocket treats traffic as a heartbeat). A socket may only publish awareness for client ids it owns (at most 4, state ≤ 2048 chars); presence of a closing socket is removed for the others. Text frames and unknown message types are ignored. A connected user is re-checked against D1 about every 5 minutes as a backstop; a removed user is closed with `4410`, a changed role with `4409`.
+
+## History: snapshots and restore
+- `GET /api/workspaces/:workspaceId/history?limit=&before=` → `{ snapshots, nextCursor }` newest first (`historyQuerySchema`, default 30, max 100). Pass `nextCursor` back as `before`; it is `null` on the last page. Items are snake_case (`summary_status`, `created_at`).
+- Auto snapshots are taken by the room, only when the document changed: not sooner than 5 minutes after the previous one, after 30 s without edits, and at the latest 30 minutes after the first unsaved edit. Kept per workspace: 30 `auto`, 20 `pre_restore`; `named` versions are kept (max 200). Bytes are gzip of the Yjs state; larger than `MAX_BLOB_BYTES` (1 800 000) is skipped (named → 413 `payload_too_large`).
+- `POST .../history` `{ title }` → 201 `{ snapshot }` (kind `named`). 409 `conflict` at the cap of 200 or while another save is running.
+- `POST .../history/:snapshotId/restore` → `{ restoredSnapshotId, preRestoreSnapshotId }`. A `pre_restore` snapshot of the live document is taken **first** (if it cannot be stored, nothing changes: 413). The live `content` fragment is then replaced in one Yjs transaction, so connected clients receive it as an ordinary update over the socket; the `canvas` map is left untouched. A snapshot of another workspace is 404.
+
+## AI (`POST /api/ai/generate`, `POST /api/ai/summarize`, `GET /api/ai/usage`)
+- Key: the organisation's key (AES-GCM, `ENCRYPTION_KEY`) if it has one, else the platform key. No key at all → 403 `ai_disabled`. An unusable stored key → 400 `ai_key_invalid`.
+- Before the stream starts (all JSON errors): `ai_region_blocked` (platform key only, by `cf.country`), `ai_limit_reached` 429 with `resetAt` (your daily quota; the organisation's quota applies to the platform key only), `daily_limit` 503 with `resetAt` = 00:00 UTC (the shared key's pool, also set when the provider reports its quota spent). The reservation is atomic and is refunded when nothing was delivered.
+- After the stream starts, failures are an SSE `error` event followed by close. Closing the connection aborts the upstream request.
+- `POST /api/ai/summarize` `{ workspaceId, snapshotId }` → `{ summary, summary_status }`. The snapshot must belong to that workspace (else 404). Answers at once with `pending` (or the stored `done` summary); the summary is written in the background (`none|failed → pending → done|failed`). Poll history to see it.
+- `GET /api/ai/usage[?orgId=]` → `aiUsageResponseSchema`; `orgGenerations` only when `orgId` is one of the caller's active memberships (else 404).
+- Quotas (placeholders, `ai/config.ts`): 15 generations and 60 summaries per user per day, 150 generations per organisation per day (platform key), plus a shared daily pool.
+
+## Organisation AI keys (`/api/orgs/:orgId/ai-keys`)
+`GET` → `{ keys: [{ provider, last4 }] }`. `PUT { provider, apiKey }` stores the key (ciphertext + iv + last four) and answers the same list shape. `DELETE` → 204 (idempotent). `POST .../test { provider?, apiKey? }` tests the typed key (not stored) or, without one, the stored key → `{ ok, message? }`; it never echoes provider text. The key itself is never returned by any route.
 
 ## Yjs document (`YJS`)
 One `Y.Doc` per workspace. `Y.XmlFragment` named **`content`** holds the TipTap document (`YJS.TEXT_FRAGMENT`). The `Y.Map` named **`canvas`** is reserved for phase 4 canvas objects: do not use it yet (`YJS.CANVAS_MAP`).
