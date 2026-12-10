@@ -7,6 +7,8 @@ describe("close codes", () => {
     expect(classifyClose(4401)).toBe("unauthenticated");
     expect(classifyClose(4403)).toBe("forbidden");
     expect(classifyClose(4410)).toBe("revoked");
+    expect(classifyClose(4413)).toBe("tooLarge");
+    expect(classifyClose(4409)).toBeNull();
     expect(classifyClose(1006)).toBeNull();
   });
 
@@ -16,6 +18,7 @@ describe("close codes", () => {
     expect(shouldReconnectOnClose(4401)).toBe(false);
     expect(shouldReconnectOnClose(4403)).toBe(false);
     expect(shouldReconnectOnClose(4410)).toBe(false);
+    expect(shouldReconnectOnClose(4413)).toBe(false);
     expect(isRoleChangeClose(4409)).toBe(true);
     expect(isRoleChangeClose(4410)).toBe(false);
   });
