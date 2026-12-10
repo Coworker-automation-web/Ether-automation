@@ -1,4 +1,5 @@
-import { apiErrorSchema, ERROR_STATUS, type ApiError as ApiErrorBody, type ErrorCode } from "@ether/shared";
+import { apiErrorSchema, ERROR_STATUS, MAX_UPLOAD_BYTES, type ApiError as ApiErrorBody, type ErrorCode } from "@ether/shared";
+import { formatBytes, formatResetTime } from "./format";
 
 export class ApiError extends Error {
   readonly code: ErrorCode;
@@ -61,6 +62,11 @@ export type ErrorKind =
   | "ai-disabled"
   | "ai-key"
   | "validation"
+  | "role-key"
+  | "membership"
+  | "not-found"
+  | "conflict"
+  | "too-large"
   | "network"
   | "generic";
 
@@ -103,7 +109,38 @@ export function describeError(err: unknown): ErrorDescription {
       return { kind: "ai-key", message: "That API key was rejected.", suggestAddKey: false };
     case "validation":
       return { kind: "validation", message: e.message, suggestAddKey: false };
+    // Role keys. The copy is ours: the server's wording is never shown, and a revoked key looks like an unknown one.
+    case "key_invalid":
+      return { kind: "role-key", message: "That key isn't valid. Check it and try again.", suggestAddKey: false };
+    case "key_expired":
+      return { kind: "role-key", message: "That key has expired. Ask your admin for a new one.", suggestAddKey: false };
+    case "key_exhausted":
+      return { kind: "role-key", message: "That key has already been used as many times as it allows. Ask your admin for a new one.", suggestAddKey: false };
+    case "already_member":
+      return { kind: "membership", message: "You're already a member of this organisation.", suggestAddKey: false };
+    case "last_admin":
+      return { kind: "membership", message: "An organisation always needs an Admin. Hand the Admin role to an Executive first.", suggestAddKey: false };
+    case "invalid_transfer_target":
+      return { kind: "membership", message: "The Admin role can only be handed to an Executive.", suggestAddKey: false };
+    // 404 is how the server says "no access" (it never confirms that something exists).
+    case "not_found":
+      return { kind: "not-found", message: "We couldn't find that, or you don't have access to it.", suggestAddKey: false };
+    case "conflict":
+      return { kind: "conflict", message: "That changed while you were working. Refresh and try again.", suggestAddKey: false };
+    case "payload_too_large":
+      return { kind: "too-large", message: `That file is too large. The limit is ${formatBytes(MAX_UPLOAD_BYTES)}.`, suggestAddKey: false };
     default:
       return { kind: "generic", message: e.message || "Something went wrong.", suggestAddKey: false };
   }
+}
+
+/**
+ * The line to show for a failure. A 429 carries `resetAt` (Unix seconds); say when to try again. Other
+ * kinds keep their own surfaces for limits (the AI notice, the daily-limit state), so they are unchanged.
+ */
+export function errorText(described: ErrorDescription): string {
+  if (described.kind === "rate-limit" && described.resetAt !== undefined) {
+    return `${described.message} Try again at ${formatResetTime(described.resetAt)}.`;
+  }
+  return described.message;
 }

@@ -6,15 +6,16 @@ import {
   type AiKeyInfo,
   type AiTool,
   type AiUsageResponse,
-  type MeResponse,
   type Role,
   type Snapshot,
   type SseEvent,
 } from "@ether/shared";
 import { ApiError } from "../errors";
 import type { EtherApi } from "../client/types";
-import { EMPTY_DOC, MOCK_ME, seedSnapshots, type MockSnapshot } from "./seed";
+import { EMPTY_DOC, seedSnapshots, type MockSnapshot } from "./seed";
+import { createMockDirectory } from "./orgs";
 import { getMockRoom } from "./rooms";
+import { sleep } from "./util";
 import type { DocNode } from "../contracts";
 
 export interface MockApiOptions {
@@ -27,24 +28,6 @@ export interface MockApiOptions {
   readonly summaryLimit?: number;
   /** Role of the signed-in demo user (default admin), to try the UI as an editor, member or viewer. */
   readonly role?: Role | undefined;
-}
-
-const abortError = (): DOMException => new DOMException("Aborted", "AbortError");
-
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(abortError());
-    if (ms <= 0) return resolve();
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      reject(abortError());
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 const AGENT_LABEL: Record<AiAgent, string> = {
@@ -142,16 +125,32 @@ export function createMockApi(options: MockApiOptions = {}): EtherApi {
     return list;
   };
   const strip = ({ content: _content, ...snapshot }: MockSnapshot): Snapshot => snapshot;
-  const asRole = options.role;
-  const me: MeResponse =
-    asRole === undefined ? MOCK_ME : { ...MOCK_ME, memberships: MOCK_ME.memberships.map((m) => ({ ...m, role: asRole })) };
+  const directory = createMockDirectory({ now, delayMs, role: options.role });
   const resetAt = (): number => (Math.floor(now() / 86400) + 1) * 86400;
 
   return {
     async getMe(signal) {
       await sleep(delayMs, signal);
-      return me;
+      return directory.getMe();
     },
+
+    async logout() {
+      await sleep(delayMs);
+    },
+
+    createOrg: (name) => directory.createOrg(name),
+    joinOrg: (roleKey) => directory.joinOrg(roleKey),
+    listMembers: (orgId) => directory.listMembers(orgId),
+    changeRole: (orgId, userId, change) => directory.changeRole(orgId, userId, change),
+    removeMember: (orgId, userId) => directory.removeMember(orgId, userId),
+    transferAdmin: (orgId, toUserId) => directory.transferAdmin(orgId, toUserId),
+    listRoleKeys: (orgId) => directory.listRoleKeys(orgId),
+    mintRoleKey: (orgId, input) => directory.mintRoleKey(orgId, input),
+    revokeRoleKey: (orgId, keyId) => directory.revokeRoleKey(orgId, keyId),
+    getPublicWorkspace: (orgId) => directory.getPublicWorkspace(orgId),
+    listPersonalWorkspaces: () => directory.listPersonalWorkspaces(),
+    createPersonalWorkspace: (title) => directory.createPersonalWorkspace(title),
+    probeWorkspace: (workspaceId) => Promise.resolve(directory.probeWorkspace(workspaceId)),
 
     async listSnapshots(workspaceId, signal) {
       await sleep(delayMs, signal);
@@ -272,6 +271,11 @@ export function createMockApi(options: MockApiOptions = {}): EtherApi {
       await sleep(delayMs);
       if (apiKey.trim().length < 20) throw new ApiError("ai_key_invalid", "That key looks too short.");
       keys.set(orgId, apiKey.trim().slice(-4));
+    },
+
+    async deleteAiKey(orgId) {
+      await sleep(delayMs);
+      keys.delete(orgId);
     },
 
     async testAiKey(orgId, request) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, describeError, errorFromResponse, isAbortError, networkError, toApiError } from "../errors";
+import { ERROR_CODES } from "@ether/shared";
+import { ApiError, describeError, errorFromResponse, errorText, isAbortError, networkError, toApiError } from "../errors";
 
 describe("describeError", () => {
   it("maps network failures", () => {
@@ -18,7 +19,39 @@ describe("describeError", () => {
     expect(kind("rate_limited")).toBe("rate-limit");
     expect(kind("ai_key_invalid")).toBe("ai-key");
     expect(kind("validation")).toBe("validation");
-    expect(kind("not_found")).toBe("generic");
+    expect(kind("not_found")).toBe("not-found");
+    expect(kind("key_invalid")).toBe("role-key");
+    expect(kind("key_expired")).toBe("role-key");
+    expect(kind("key_exhausted")).toBe("role-key");
+    expect(kind("already_member")).toBe("membership");
+    expect(kind("last_admin")).toBe("membership");
+    expect(kind("invalid_transfer_target")).toBe("membership");
+    expect(kind("conflict")).toBe("conflict");
+    expect(kind("payload_too_large")).toBe("too-large");
+    expect(kind("internal")).toBe("generic");
+  });
+
+  it("every error code in the contract has copy (nothing falls through to the server's wording by accident)", () => {
+    for (const code of ERROR_CODES) {
+      const d = describeError(new ApiError(code, "SERVER WORDING"));
+      if (code === "internal" || code === "validation") continue; // these two show the server's own message
+      expect(d.message, code).not.toContain("SERVER WORDING");
+    }
+  });
+
+  it("role-key copy is ours and names what to do", () => {
+    const text = (code: ConstructorParameters<typeof ApiError>[0]) => describeError(new ApiError(code, "m")).message;
+    expect(text("key_invalid")).toMatch(/isn't valid/);
+    expect(text("key_expired")).toMatch(/expired/);
+    expect(text("key_exhausted")).toMatch(/as many times/);
+    expect(text("already_member")).toMatch(/already a member/);
+  });
+
+  it("errorText says when a rate limit lifts, and leaves other kinds alone", () => {
+    const limited = describeError(new ApiError("rate_limited", "m", { resetAt: 1_800_000_000 }));
+    expect(errorText(limited)).toMatch(/^Too many requests\. Wait a moment and try again\. Try again at \d/);
+    expect(errorText(describeError(new ApiError("rate_limited", "m")))).toBe("Too many requests. Wait a moment and try again.");
+    expect(errorText(describeError(new ApiError("key_expired", "m")))).toBe(describeError(new ApiError("key_expired", "m")).message);
   });
 
   it("offers to add a key only for the per-user AI limit, and carries resetAt", () => {

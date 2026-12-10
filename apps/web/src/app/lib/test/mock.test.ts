@@ -101,7 +101,8 @@ describe("routing and sign-in", () => {
   });
 
   it("answers 501 for a real route the mock does not implement", async () => {
-    const res = await setup().fetchImpl("/api/orgs/o1/members");
+    // PATCH /api/profile is a real route (shared API_ROUTES) the web app does not call yet.
+    const res = await setup().fetchImpl("/api/profile", { method: "PATCH", body: "{}" });
     expect(res.status).toBe(501);
   });
 

@@ -2,10 +2,16 @@ import {
   aiGenerateSchema,
   aiSummarizeSchema,
   API_ROUTES,
+  changeRoleSchema,
+  createOrgSchema,
+  createPersonalWorkspaceSchema,
   ERROR_STATUS,
   errorBody,
+  joinOrgSchema,
+  mintRoleKeySchema,
   nameVersionSchema,
   putAiKeySchema,
+  transferAdminSchema,
   type SseEvent,
 } from "@ether/shared";
 import type { EtherApi } from "./client/types";
@@ -105,6 +111,63 @@ function createHandlers(api: EtherApi): Partial<Record<RouteKey, Handler>> {
   return {
     "GET /api/me": async (req) => json(await api.getMe(req.signal)),
 
+    "POST /api/auth/logout": async () => {
+      await api.logout();
+      return new Response(null, { status: 204 });
+    },
+
+    "POST /api/orgs": async (req) => {
+      const { name } = parseBody(createOrgSchema, req.body);
+      return json({ org: await api.createOrg(name) }, 201);
+    },
+
+    "POST /api/orgs/join": async (req) => {
+      const { roleKey } = parseBody(joinOrgSchema, req.body);
+      return json(await api.joinOrg(roleKey));
+    },
+
+    "GET /api/orgs/:orgId/members": async (req) => json({ members: await api.listMembers(param(req, "orgId"), req.signal) }),
+
+    "DELETE /api/orgs/:orgId/members/:userId": async (req) => {
+      await api.removeMember(param(req, "orgId"), param(req, "userId"));
+      return new Response(null, { status: 204 });
+    },
+
+    "PATCH /api/orgs/:orgId/members/:userId/role": async (req) => {
+      const change = parseBody(changeRoleSchema, req.body);
+      const member = await api.changeRole(param(req, "orgId"), param(req, "userId"), {
+        role: change.role,
+        ...(change.aiKeyDelegated === undefined ? {} : { aiKeyDelegated: change.aiKeyDelegated }),
+      });
+      return json({ member });
+    },
+
+    "POST /api/orgs/:orgId/admin/transfer": async (req) => {
+      const { toUserId } = parseBody(transferAdminSchema, req.body);
+      return json({ adminUserId: await api.transferAdmin(param(req, "orgId"), toUserId) });
+    },
+
+    "GET /api/orgs/:orgId/keys": async (req) => json({ keys: await api.listRoleKeys(param(req, "orgId"), req.signal) }),
+
+    "POST /api/orgs/:orgId/keys": async (req) => {
+      const input = parseBody(mintRoleKeySchema, req.body);
+      return json(await api.mintRoleKey(param(req, "orgId"), input), 201);
+    },
+
+    "DELETE /api/orgs/:orgId/keys/:keyId": async (req) => {
+      await api.revokeRoleKey(param(req, "orgId"), param(req, "keyId"));
+      return new Response(null, { status: 204 });
+    },
+
+    "GET /api/orgs/:orgId/public-workspace": async (req) => json(await api.getPublicWorkspace(param(req, "orgId"), req.signal)),
+
+    "GET /api/personal/workspaces": async (req) => json({ workspaces: await api.listPersonalWorkspaces(req.signal) }),
+
+    "POST /api/personal/workspaces": async (req) => {
+      const { title } = parseBody(createPersonalWorkspaceSchema, req.body);
+      return json({ workspace: await api.createPersonalWorkspace(title) }, 201);
+    },
+
     "GET /api/workspaces/:workspaceId/history": async (req) =>
       json({ snapshots: await api.listSnapshots(param(req, "workspaceId"), req.signal) }),
 
@@ -155,6 +218,11 @@ function createHandlers(api: EtherApi): Partial<Record<RouteKey, Handler>> {
     },
 
     "GET /api/orgs/:orgId/ai-keys": async (req) => json({ keys: await api.listAiKeys(param(req, "orgId")) }),
+
+    "DELETE /api/orgs/:orgId/ai-keys": async (req) => {
+      await api.deleteAiKey(param(req, "orgId"));
+      return new Response(null, { status: 204 });
+    },
 
     "PUT /api/orgs/:orgId/ai-keys": async (req) => {
       const { apiKey } = parseBody(putAiKeySchema, req.body);

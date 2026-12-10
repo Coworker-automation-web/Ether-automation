@@ -4,20 +4,36 @@ import {
   aiSummarizeResponseSchema,
   aiSummarizeSchema,
   aiUsageResponseSchema,
+  changeRoleResponseSchema,
+  changeRoleSchema,
+  createOrgResponseSchema,
+  createOrgSchema,
+  createPersonalWorkspaceResponseSchema,
+  createPersonalWorkspaceSchema,
+  joinOrgResponseSchema,
+  joinOrgSchema,
   MAX_UPLOAD_BYTES,
   meResponseSchema,
+  membersResponseSchema,
+  mintRoleKeyResponseSchema,
+  mintRoleKeySchema,
   nameVersionResponseSchema,
   nameVersionSchema,
+  personalWorkspacesResponseSchema,
+  publicWorkspaceResponseSchema,
   putAiKeySchema,
   restoreResponseSchema,
+  roleKeysResponseSchema,
   snapshotsResponseSchema,
   testAiKeyResponseSchema,
+  transferAdminResponseSchema,
+  transferAdminSchema,
   uploadResponseSchema,
   type AiGenerateInput,
 } from "@ether/shared";
 import type { TestAiKeyRequest } from "../contracts";
 import { createApiClient, type ApiClientOptions, type Parser } from "../api";
-import { ApiError } from "../errors";
+import { ApiError, isAbortError } from "../errors";
 import { parseSseStream } from "./sse";
 import type { EtherApi } from "./types";
 
@@ -37,6 +53,104 @@ export function createHttpApi(options: HttpApiOptions = {}): EtherApi {
   return {
     getMe(signal) {
       return json(meResponseSchema, { method: "GET", path: "/api/me", signal });
+    },
+
+    async logout() {
+      await send({ method: "POST", path: "/api/auth/logout" });
+    },
+
+    async createOrg(name) {
+      const r = await json(createOrgResponseSchema, {
+        method: "POST",
+        path: "/api/orgs",
+        body: validated(createOrgSchema, { name }),
+      });
+      return r.org;
+    },
+
+    joinOrg(roleKey) {
+      return json(joinOrgResponseSchema, {
+        method: "POST",
+        path: "/api/orgs/join",
+        body: validated(joinOrgSchema, { roleKey }),
+      });
+    },
+
+    async listMembers(orgId, signal) {
+      const r = await json(membersResponseSchema, { method: "GET", path: `/api/orgs/${enc(orgId)}/members`, signal });
+      return r.members;
+    },
+
+    async changeRole(orgId, userId, change) {
+      const r = await json(changeRoleResponseSchema, {
+        method: "PATCH",
+        path: `/api/orgs/${enc(orgId)}/members/${enc(userId)}/role`,
+        body: validated(changeRoleSchema, change),
+      });
+      return r.member;
+    },
+
+    async removeMember(orgId, userId) {
+      await send({ method: "DELETE", path: `/api/orgs/${enc(orgId)}/members/${enc(userId)}` });
+    },
+
+    async transferAdmin(orgId, toUserId) {
+      const r = await json(transferAdminResponseSchema, {
+        method: "POST",
+        path: `/api/orgs/${enc(orgId)}/admin/transfer`,
+        body: validated(transferAdminSchema, { toUserId }),
+      });
+      return r.adminUserId;
+    },
+
+    async listRoleKeys(orgId, signal) {
+      const r = await json(roleKeysResponseSchema, { method: "GET", path: `/api/orgs/${enc(orgId)}/keys`, signal });
+      return r.keys;
+    },
+
+    mintRoleKey(orgId, input) {
+      return json(mintRoleKeyResponseSchema, {
+        method: "POST",
+        path: `/api/orgs/${enc(orgId)}/keys`,
+        body: validated(mintRoleKeySchema, input),
+      });
+    },
+
+    async revokeRoleKey(orgId, keyId) {
+      await send({ method: "DELETE", path: `/api/orgs/${enc(orgId)}/keys/${enc(keyId)}` });
+    },
+
+    getPublicWorkspace(orgId, signal) {
+      return json(publicWorkspaceResponseSchema, { method: "GET", path: `/api/orgs/${enc(orgId)}/public-workspace`, signal });
+    },
+
+    async listPersonalWorkspaces(signal) {
+      const r = await json(personalWorkspacesResponseSchema, { method: "GET", path: "/api/personal/workspaces", signal });
+      return r.workspaces;
+    },
+
+    async createPersonalWorkspace(title) {
+      const r = await json(createPersonalWorkspaceResponseSchema, {
+        method: "POST",
+        path: "/api/personal/workspaces",
+        body: validated(createPersonalWorkspaceSchema, { title }),
+      });
+      return r.workspace;
+    },
+
+    async probeWorkspace(workspaceId, signal) {
+      try {
+        // The same guard as the socket upgrade (workspace read access); limit=1 keeps it cheap.
+        await send({ method: "GET", path: `/api/workspaces/${enc(workspaceId)}/history?limit=1`, signal });
+        return "ok";
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.code === "unauthenticated") return "unauthenticated";
+          if (err.code === "forbidden" || err.code === "not_found") return "forbidden";
+        }
+        if (isAbortError(err)) throw err;
+        return "unknown";
+      }
     },
 
     async listSnapshots(workspaceId, signal) {
@@ -101,6 +215,10 @@ export function createHttpApi(options: HttpApiOptions = {}): EtherApi {
       });
     },
 
+    async deleteAiKey(orgId) {
+      await send({ method: "DELETE", path: `/api/orgs/${enc(orgId)}/ai-keys` });
+    },
+
     testAiKey(orgId, request: TestAiKeyRequest) {
       return json(testAiKeyResponseSchema, {
         method: "POST",
@@ -113,6 +231,7 @@ export function createHttpApi(options: HttpApiOptions = {}): EtherApi {
       if (file.size > MAX_UPLOAD_BYTES) {
         throw new ApiError("payload_too_large", "That file is too large to upload.");
       }
+      if (file.size === 0) throw new ApiError("validation", "That file is empty.");
       const form = new FormData();
       form.append("file", file, file.name);
       const r = await json(uploadResponseSchema, {
