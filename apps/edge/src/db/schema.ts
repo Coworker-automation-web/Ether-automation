@@ -1,4 +1,4 @@
-import { ROLES } from "@ether/shared";
+import { CHAT_MODELS, ROLES } from "@ether/shared";
 import { sql, type SQL } from "drizzle-orm";
 import {
   blob,
@@ -223,4 +223,31 @@ export const auditLog = sqliteTable(
     createdAt: integer("created_at").notNull().default(now),
   },
   (t) => [index("audit_org_idx").on(t.orgId, t.createdAt), index("audit_actor_idx").on(t.actorId, t.createdAt)],
+);
+
+/** A saved AI conversation. Always private to its user; no org or workspace is involved. */
+export const chats = sqliteTable(
+  "chats",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    model: text("model", { enum: CHAT_MODELS }).notNull().default("gemini"),
+    title: text("title").notNull(),
+    createdAt: integer("created_at").notNull().default(now),
+    updatedAt: integer("updated_at").notNull().default(now),
+  },
+  (t) => [index("chats_user_idx").on(t.userId, t.updatedAt), check("chats_model_ck", oneOf(t.model, CHAT_MODELS))],
+);
+
+/** Messages are read in insertion order (rowid), so two messages in the same second keep their order. */
+export const chatMessages = sqliteTable(
+  "chat_messages",
+  {
+    id: text("id").primaryKey(),
+    chatId: text("chat_id").notNull().references(() => chats.id, { onDelete: "cascade" }),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    content: text("content").notNull(),
+    createdAt: integer("created_at").notNull().default(now),
+  },
+  (t) => [index("chat_messages_chat_idx").on(t.chatId), check("chat_messages_role_ck", oneOf(t.role, ["user", "assistant"]))],
 );

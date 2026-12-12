@@ -36,6 +36,11 @@ function fakeProvider(apiKey: string): AiProvider {
         }
         return;
       }
+      if (/\[\[hist\]\]/.test(req.user)) {
+        yield { type: "text", text: `history:${req.history?.length ?? 0}` };
+        yield { type: "usage", tokensIn: 5, tokensOut: 3 };
+        return;
+      }
       if (req.system.includes("history list")) {
         yield { type: "text", text: "A short summary." };
         yield { type: "usage", tokensIn: 11, tokensOut: 7 };

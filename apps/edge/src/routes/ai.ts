@@ -33,10 +33,10 @@ export interface AiDeps {
 }
 
 type Ctx = Context<AppEnv>;
-type Kind = "generation" | "summary";
+export type Kind = "generation" | "summary" | "chat";
 
 /** Work that may outlive the response (usage records, refunds, summaries). */
-function defer(c: Ctx, task: Promise<unknown>): void {
+export function defer(c: Ctx, task: Promise<unknown>): void {
   const safe = task.catch((err: unknown) => console.error("background task failed", err instanceof Error ? err.name : "unknown"));
   try {
     c.executionCtx.waitUntil(safe);
@@ -45,13 +45,17 @@ function defer(c: Ctx, task: Promise<unknown>): void {
   }
 }
 
-const keys = {
-  userDay: (k: Kind, day: string, userId: string) => `${k === "generation" ? "gen" : "sum"}:u:${day}:${userId}`,
+const SHORT: Record<Kind, string> = { generation: "gen", summary: "sum", chat: "chat" };
+const USER_LIMIT: Record<Kind, number> = { generation: QUOTAS.userGenerationsPerDay, summary: QUOTAS.userSummariesPerDay, chat: QUOTAS.userChatsPerDay };
+const PLATFORM_LIMIT: Record<Kind, number> = { generation: QUOTAS.platformGenerationsPerDay, summary: QUOTAS.platformSummariesPerDay, chat: QUOTAS.platformChatsPerDay };
+
+export const keys = {
+  userDay: (k: Kind, day: string, userId: string) => `${SHORT[k]}:u:${day}:${userId}`,
   orgDay: (day: string, orgId: string) => `gen:o:${day}:${orgId}`,
-  platformDay: (k: Kind, day: string) => `plat:${k === "generation" ? "gen" : "sum"}:${day}`,
+  platformDay: (k: Kind, day: string) => `plat:${SHORT[k]}:${day}`,
 };
 
-type Prepared =
+export type Prepared =
   | { ok: true; key: Extract<ResolvedKey, { apiKey: string }>; refundKeys: string[]; orgId: string | null }
   | { ok: false; res: Response };
 
@@ -59,10 +63,10 @@ type Prepared =
  * Everything that must hold BEFORE a byte is streamed: a usable key, region rules for the platform key,
  * and an atomic quota reservation (platform pool first, then org, then user). Failures are JSON errors.
  */
-async function prepare(c: Ctx, kind: Kind): Promise<Prepared> {
-  const ws = c.get("workspace");
+export async function prepare(c: Ctx, kind: Kind): Promise<Prepared> {
+  // Saved chats belong to a person, not a workspace: they always use the platform key.
+  const orgId = kind === "chat" ? null : c.get("workspace").orgId;
   const userId = c.get("userId");
-  const orgId = ws.orgId;
   const fail = (code: ErrorCode, message: string, resetAt?: number): Prepared => ({ ok: false, res: errorResponse(c, code, message, resetAt) });
 
   const key = await resolveAiKey(c.env, createDb(c.env.DB), orgId);
@@ -82,9 +86,9 @@ async function prepare(c: Ctx, kind: Kind): Promise<Prepared> {
   const day = utcDay(now);
   const resetAt = nextUtcMidnight(now);
   const checks: QuotaCheck[] = [];
-  if (platform) checks.push({ key: keys.platformDay(kind, day), limit: kind === "generation" ? QUOTAS.platformGenerationsPerDay : QUOTAS.platformSummariesPerDay, resetAt });
+  if (platform) checks.push({ key: keys.platformDay(kind, day), limit: PLATFORM_LIMIT[kind], resetAt });
   if (platform && kind === "generation" && orgId) checks.push({ key: keys.orgDay(day, orgId), limit: QUOTAS.orgGenerationsPerDay, resetAt });
-  checks.push({ key: keys.userDay(kind, day, userId), limit: kind === "generation" ? QUOTAS.userGenerationsPerDay : QUOTAS.userSummariesPerDay, resetAt });
+  checks.push({ key: keys.userDay(kind, day, userId), limit: USER_LIMIT[kind], resetAt });
 
   let reserved;
   try {
@@ -100,7 +104,7 @@ async function prepare(c: Ctx, kind: Kind): Promise<Prepared> {
 }
 
 /** The error a provider failure becomes. Quota exhaustion on the platform key also closes the shared pool. */
-function mapProviderError(c: Ctx, err: unknown, key: "org" | "platform", kind: Kind): { code: ErrorCode; message: string; resetAt?: number } {
+export function mapProviderError(c: Ctx, err: unknown, key: "org" | "platform", kind: Kind): { code: ErrorCode; message: string; resetAt?: number } {
   const kindOf = err instanceof AiProviderError ? err.kind : "unavailable";
   const resetAt = nextUtcMidnight();
   switch (kindOf) {
@@ -110,7 +114,7 @@ function mapProviderError(c: Ctx, err: unknown, key: "org" | "platform", kind: K
         : { code: "internal", message: "Something went wrong" };
     case "rate_limited":
       if (key === "platform") {
-        const limit = kind === "generation" ? QUOTAS.platformGenerationsPerDay : QUOTAS.platformSummariesPerDay;
+        const limit = PLATFORM_LIMIT[kind];
         defer(c, exhaustQuota(c.env, { key: keys.platformDay(kind, utcDay()), limit, resetAt }));
         return { code: "daily_limit", message: "The shared AI service has reached its daily limit. It resets at 00:00 UTC.", resetAt };
       }

@@ -18,7 +18,7 @@ describe("migrations", () => {
     const res = await t.d1.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'sqlite_%'").all<{ name: string }>();
     const names = res.results.map((r) => r.name).sort();
     expect(names).toEqual(
-      ["ai_keys", "ai_usage", "audit_log", "memberships", "orgs", "role_keys", "sessions", "snapshot_data", "snapshots", "upload_data", "uploads", "users", "workspaces"].sort(),
+      ["ai_keys", "ai_usage", "audit_log", "chat_messages", "chats", "memberships", "orgs", "role_keys", "sessions", "snapshot_data", "snapshots", "upload_data", "uploads", "users", "workspaces"].sort(),
     );
   });
 

@@ -25,6 +25,9 @@ export const SUMMARY_ROUTE: Route = { model: "gemini-3.5-flash-lite", maxOutputT
 export const QUOTAS = {
   userGenerationsPerDay: 15,
   userSummariesPerDay: 60,
+  /** Saved chats (platform key). Counted apart from document generations. */
+  userChatsPerDay: 40,
+  platformChatsPerDay: 300,
   /** Platform key only: an organisation that brings its own key is not capped by the platform's pool. */
   orgGenerationsPerDay: 150,
   /** Platform-wide daily capacity for the shared key; beyond it everyone gets daily_limit until 00:00 UTC. */

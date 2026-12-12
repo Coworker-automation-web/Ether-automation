@@ -96,7 +96,9 @@ export async function callRoute(app: Hono<AppEnv>, env: Env, r: RouteDecl, o: Ca
     .replace(":workspaceId", o.workspaceId)
     .replace(":userId", "01TARGETUSER0000000000000A")
     .replace(":keyId", "01TARGETKEY00000000000000A")
-    .replace(":snapshotId", "01TARGETSNAPSHOT00000000A");
+    .replace(":snapshotId", "01TARGETSNAPSHOT00000000A")
+    .replace(":chatId", "01TARGETCHAT0000000000000A")
+    .replace(":uploadId", "01TARGETUPLOAD00000000000A");
   const headers = new Headers({ "cf-connecting-ip": `10.0.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}` });
   if (o.cookie) headers.set("cookie", o.cookie);
   const origin = o.origin === undefined ? APP_ORIGIN : o.origin;

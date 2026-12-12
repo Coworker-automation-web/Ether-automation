@@ -6,6 +6,8 @@ import { type AppEnv, requireOrgRole, requireSession, requireWorkspaceAccess } f
 import { aiHandlers, type AiDeps } from "./ai";
 import { aiKeyHandlers } from "./aikeys";
 import { createGeminiProvider } from "../ai/gemini";
+import { chatHandlers, type ChatDeps } from "./chats";
+import { downloadFile, listFiles } from "./files";
 import { authHandlers, defaultAuthDeps, me, updateProfile, type AuthDeps } from "./auth";
 import { changeRole, createOrg, joinOrg, listKeys, listMembers, mintKey, readPublicWorkspace, removeMember, revokeKey, transferAdmin } from "./orgs";
 import { createPersonal, listPersonal } from "./personal";
@@ -39,11 +41,12 @@ const notImplemented: Handler<AppEnv> = (c) => c.json(errorBody("internal", "Not
 export const INFRA_ROUTES = ["GET /api/health"] as const;
 
 /** Routes with their handlers. `deps` lets tests inject a fake Google; production uses the defaults. */
-export function buildRoutes(deps: Partial<AuthDeps> & Partial<AiDeps> = {}): readonly RouteDecl[] {
+export function buildRoutes(deps: Partial<AuthDeps> & Partial<AiDeps> & Partial<ChatDeps> = {}): readonly RouteDecl[] {
   const { aiProvider = (key: string) => createGeminiProvider(key), ...authDeps } = deps;
   const auth = authHandlers({ ...defaultAuthDeps(), ...authDeps });
   const ai = aiHandlers({ aiProvider });
   const aiKeys = aiKeyHandlers({ aiProvider });
+  const chat = chatHandlers({ aiProvider });
   return [
   { method: "GET", path: "/api/health", action: "infra.public", handler: (c) => c.json({ ok: true }) },
 
@@ -81,6 +84,17 @@ export function buildRoutes(deps: Partial<AuthDeps> & Partial<AiDeps> = {}): rea
   { method: "POST", path: "/api/ai/generate", action: "ai.run", rateLimit: "aiGenerate", handler: ai.generate },
   { method: "POST", path: "/api/ai/summarize", action: "ai.summarize", rateLimit: "aiGenerate", handler: ai.summarize },
   { method: "GET", path: "/api/ai/usage", action: "ai.usage", handler: ai.usage },
+
+  // Saved AI chats: always the caller's own
+  { method: "GET", path: "/api/chats", action: "chat.list", handler: chat.list },
+  { method: "POST", path: "/api/chats", action: "chat.create", handler: chat.create },
+  { method: "GET", path: "/api/chats/:chatId/messages", action: "chat.read", handler: chat.read },
+  { method: "DELETE", path: "/api/chats/:chatId", action: "chat.delete", handler: chat.remove },
+  { method: "POST", path: "/api/chats/:chatId/messages", action: "chat.send", rateLimit: "aiGenerate", handler: chat.send },
+
+  // Files across the caller's organisations
+  { method: "GET", path: "/api/files", action: "files.list", handler: listFiles },
+  { method: "GET", path: "/api/files/:uploadId/download", action: "files.download", handler: downloadFile },
 
   // Organisation AI keys (admin, or an executive holding the delegation)
   { method: "GET", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage", handler: aiKeys.list },

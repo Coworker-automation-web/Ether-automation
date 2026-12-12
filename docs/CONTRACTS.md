@@ -43,6 +43,13 @@ Everything below is exported from **`@ether/shared`** (`packages/shared/src`) an
 | `ai.run` | workspace edit (member+) | `POST /api/ai/generate` (workspace id in body) |
 | `ai.summarize` | workspace edit (member+) | `POST /api/ai/summarize` (workspace id in body) |
 | `ai.usage` | session | `GET /api/ai/usage` |
+| `chat.list` | session (own chats) | `GET /api/chats` |
+| `chat.create` | session | `POST /api/chats` |
+| `chat.read` | session (own chats) | `GET /api/chats/:chatId/messages` |
+| `chat.delete` | session (own chats) | `DELETE /api/chats/:chatId` |
+| `chat.send` | session (own chats) | `POST /api/chats/:chatId/messages` |
+| `files.list` | session (files of your organisations) | `GET /api/files` |
+| `files.download` | session (files of your organisations) | `GET /api/files/:uploadId/download` |
 
 Plus `GET /api/health` (public, unauthenticated, infra only).
 
@@ -112,6 +119,16 @@ Close codes (`WS_CLOSE`): `4401` unauthenticated, `4403` forbidden, `4410` membe
 - `POST /api/ai/summarize` `{ workspaceId, snapshotId }` → `{ summary, summary_status }`. The snapshot must belong to that workspace (else 404). Answers at once with `pending` (or the stored `done` summary); the summary is written in the background (`none|failed → pending → done|failed`). Poll history to see it.
 - `GET /api/ai/usage[?orgId=]` → `aiUsageResponseSchema`; `orgGenerations` only when `orgId` is one of the caller's active memberships (else 404).
 - Quotas (placeholders, `ai/config.ts`): 15 generations and 60 summaries per user per day, 150 generations per organisation per day (platform key), plus a shared daily pool.
+
+## Saved chats (`/api/chats`)
+Chats belong to one person (no org, no workspace). Every chat route scopes by the session's user inside the query, so another person's chat id answers 404 like a missing one. Only `gemini` exists today (`CHAT_MODELS`); `AI_MODEL_FAMILIES` lists Claude, GPT and Stitch as `available: false` for the UI's "coming soon" state, and the API refuses them (400 `validation`).
+- `GET /api/chats` → `{ chats }` newest first (max `MAX_CHATS_PER_USER` = 100). `POST /api/chats` `{ model?, title? }` → 201 `{ chat }`; 409 `conflict` at the cap. `DELETE /api/chats/:chatId` → 204, idempotent.
+- `GET /api/chats/:chatId/messages` → `{ chat, messages }` oldest first (max `MAX_MESSAGES_PER_CHAT` = 200).
+- `POST /api/chats/:chatId/messages` `{ prompt, agent?, web? }` streams SSE exactly like `/api/ai/generate`. The server sends the latest turns of the chat to the model as history (at most 20 messages, 24 000 characters). The question is saved when the answer starts flowing and the answer when the stream ends; if the stream breaks or the client leaves, what was already delivered is kept. A failure before the stream starts saves nothing and refunds the quota. The first message retitles a chat still called "New chat". A full chat (200 messages) answers 409 `conflict`.
+- Chats always use the platform key (so `ai_region_blocked` and the shared `daily_limit` pool apply) and a separate daily counter: 40 chat turns per user per day, 300 for the platform (`QUOTAS.userChatsPerDay`, `platformChatsPerDay`).
+
+## Files (`/api/files`)
+`GET /api/files` → `{ files }` (max 200, newest first): uploads in the Public Workspace of every organisation the caller is an **active** member of, only `published` ones plus the caller's own `private` ones. Each item adds `orgId`, `orgName`, `uploadedByName` and `mine`. `GET /api/files/:uploadId/download` answers the bytes with the stored (byte-checked) content type, `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, no-store`; a file the caller may not see is 404.
 
 ## Organisation AI keys (`/api/orgs/:orgId/ai-keys`)
 `GET` → `{ keys: [{ provider, last4 }] }`. `PUT { provider, apiKey }` stores the key (ciphertext + iv + last four) and answers the same list shape. `DELETE` → 204 (idempotent). `POST .../test { provider?, apiKey? }` tests the typed key (not stored) or, without one, the stored key → `{ ok, message? }`; it never echoes provider text. The key itself is never returned by any route.

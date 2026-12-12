@@ -56,6 +56,15 @@ export const PERMISSIONS = {
   "ai.run": { kind: "workspace", access: "edit" },
   "ai.summarize": { kind: "workspace", access: "edit" },
   "ai.usage": { kind: "session" },
+
+  // Saved AI chats (always the caller's own) and the files they can see across their organisations
+  "chat.list": { kind: "session" },
+  "chat.create": { kind: "session" },
+  "chat.read": { kind: "session" },
+  "chat.delete": { kind: "session" },
+  "chat.send": { kind: "session" },
+  "files.list": { kind: "session" },
+  "files.download": { kind: "session" },
 } as const satisfies Record<string, Rule>;
 
 export type Action = keyof typeof PERMISSIONS;
@@ -161,6 +170,15 @@ export const API_ROUTES = [
   { method: "POST", path: "/api/ai/generate", action: "ai.run" },
   { method: "POST", path: "/api/ai/summarize", action: "ai.summarize" },
   { method: "GET", path: "/api/ai/usage", action: "ai.usage" },
+
+  { method: "GET", path: "/api/chats", action: "chat.list" },
+  { method: "POST", path: "/api/chats", action: "chat.create" },
+  { method: "GET", path: "/api/chats/:chatId/messages", action: "chat.read" },
+  { method: "DELETE", path: "/api/chats/:chatId", action: "chat.delete" },
+  { method: "POST", path: "/api/chats/:chatId/messages", action: "chat.send" },
+
+  { method: "GET", path: "/api/files", action: "files.list" },
+  { method: "GET", path: "/api/files/:uploadId/download", action: "files.download" },
 
   { method: "GET", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage" },
   { method: "PUT", path: "/api/orgs/:orgId/ai-keys", action: "aikey.manage" },

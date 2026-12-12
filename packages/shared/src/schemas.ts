@@ -231,7 +231,65 @@ export const aiKeysResponseSchema = z.object({ keys: z.array(aiKeyInfoSchema) })
 export const testAiKeySchema = z.object({ provider: aiProviderSchema.default("gemini"), apiKey: z.string().trim().min(20).max(256).optional() });
 export const testAiKeyResponseSchema = z.object({ ok: z.boolean(), message: z.string().optional() });
 
+// ---------- AI models (the picker in the app) ----------
+/** Only Gemini is wired today. The others are shown as "coming soon" and the API refuses them. */
+export const AI_MODEL_FAMILIES = [
+  { id: "gemini", name: "Gemini", available: true },
+  { id: "claude", name: "Claude", available: false },
+  { id: "gpt", name: "GPT", available: false },
+  { id: "stitch", name: "Google Stitch", available: false },
+] as const;
+export const CHAT_MODELS = ["gemini"] as const;
+export const chatModelSchema = z.enum(CHAT_MODELS);
+
+// ---------- Saved chats ----------
+export const MAX_CHATS_PER_USER = 100;
+export const MAX_MESSAGES_PER_CHAT = 200;
+export const MAX_CHAT_TITLE_CHARS = 80;
+
+export const chatSchema = z.object({
+  id: idSchema,
+  model: chatModelSchema,
+  title: z.string(),
+  createdAt: unixSeconds,
+  updatedAt: unixSeconds,
+});
+export const chatsResponseSchema = z.object({ chats: z.array(chatSchema) });
+export const createChatSchema = z.object({
+  model: chatModelSchema.default("gemini"),
+  title: z.string().trim().min(1).max(MAX_CHAT_TITLE_CHARS).default("New chat"),
+});
+export const createChatResponseSchema = z.object({ chat: chatSchema });
+
+export const chatMessageSchema = z.object({
+  id: idSchema,
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  createdAt: unixSeconds,
+});
+export const chatMessagesResponseSchema = z.object({ chat: chatSchema, messages: z.array(chatMessageSchema) });
+/** Sent as the body of POST /api/chats/:chatId/messages; the answer streams back as SSE like /api/ai/generate. */
+export const sendChatMessageSchema = z.object({
+  prompt: z.string().trim().min(1).max(MAX_PROMPT_CHARS),
+  agent: aiAgentSchema.default("default"),
+  web: z.boolean().default(false),
+});
+export type SendChatMessageInput = z.input<typeof sendChatMessageSchema>;
+
+// ---------- Files across the caller's organisations ----------
+export const fileSchema = uploadSchema.extend({
+  orgId: idSchema,
+  orgName: z.string(),
+  uploadedByName: z.string(),
+  /** The caller uploaded it (only the uploader sees a private file). */
+  mine: z.boolean(),
+});
+export const filesResponseSchema = z.object({ files: z.array(fileSchema) });
+
 // ---------- Inferred types ----------
+export type Chat = z.infer<typeof chatSchema>;
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+export type FileItem = z.infer<typeof fileSchema>;
 export type User = z.infer<typeof userSchema>;
 export type Membership = z.infer<typeof membershipSchema>;
 export type MeResponse = z.infer<typeof meResponseSchema>;

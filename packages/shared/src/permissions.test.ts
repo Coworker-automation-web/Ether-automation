@@ -43,12 +43,19 @@ const EXPECTED: Record<Action, string> = {
   "ai.run": "AEM",
   "ai.summarize": "AEM",
   "ai.usage": "AEMV",
+  "chat.list": "AEMV",
+  "chat.create": "AEMV",
+  "chat.read": "AEMV",
+  "chat.delete": "AEMV",
+  "chat.send": "AEMV",
+  "files.list": "AEMV",
+  "files.download": "AEMV",
 };
 
 const LETTER: Record<Role, string> = { admin: "A", executive: "E", member: "M", viewer: "V" };
 
 const PUBLIC: Action[] = ["auth.start", "auth.callback"];
-const SESSION: Action[] = ["auth.logout", "me.read", "org.create", "org.join", "personal.list", "personal.create", "ai.usage"];
+const SESSION: Action[] = ["auth.logout", "me.read", "org.create", "org.join", "personal.list", "personal.create", "ai.usage", "chat.list", "chat.create", "chat.read", "chat.delete", "chat.send", "files.list", "files.download"];
 const SELF: Action[] = ["profile.update"];
 const WORKSPACE = ACTIONS.filter((a) => PERMISSIONS[a].kind === "workspace");
 const ORG = ACTIONS.filter((a) => PERMISSIONS[a].kind === "org");

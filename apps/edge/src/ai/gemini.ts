@@ -38,7 +38,10 @@ export function createGeminiProvider(apiKey: string, fetchImpl: typeof fetch = f
           signal: req.signal,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: req.system }] },
-            contents: [{ role: "user", parts: [{ text: req.user }] }],
+            contents: [
+              ...(req.history ?? []).map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
+              { role: "user", parts: [{ text: req.user }] },
+            ],
             generationConfig: { maxOutputTokens: req.maxOutputTokens, temperature: req.temperature },
             ...(req.web ? { tools: [{ google_search: {} }] } : {}),
           }),

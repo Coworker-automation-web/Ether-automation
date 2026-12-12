@@ -2,6 +2,8 @@
 export interface AiRequest {
   system: string;
   user: string;
+  /** Earlier turns of a chat, oldest first. Empty for one-shot generations. */
+  history?: ReadonlyArray<{ role: "user" | "model"; text: string }>;
   model: string;
   maxOutputTokens: number;
   temperature: number;

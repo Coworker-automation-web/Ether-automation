@@ -6,6 +6,7 @@ import type { Prompt } from "./summary";
 import { TOOL_PROMPTS } from "./tools";
 
 export { summaryPrompt, titlePrompt, type Prompt } from "./summary";
+export { chatPrompt } from "./chat";
 export { UNTRUSTED_RULE } from "./common";
 
 const SYSTEM = `{{role}}
