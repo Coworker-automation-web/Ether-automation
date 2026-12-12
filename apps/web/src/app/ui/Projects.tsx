@@ -7,7 +7,8 @@ import { formatRelativeTime } from "../lib/format";
 import { queryKeys, useMe, usePersonalWorkspaces } from "../lib/queries";
 import { showToast } from "../lib/toast";
 import { Ico } from "./Ico";
-import { ErrorNotice, Loading, Modal } from "./bits";
+import { ErrorNotice, Loading } from "./bits";
+import { Modal } from "./Modal";
 
 export function Projects() {
   const me = useMe();

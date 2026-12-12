@@ -1,6 +1,7 @@
-name: Deploy edge
+name: Deploy Ether
 
-# Manual only. Runs the checks, applies D1 migrations, deploys the Worker, then sets its secrets.
+# Manual only. Runs the checks, builds the web app, applies D1 migrations, deploys one Worker that serves
+# the site and the API (Cloudflare free plan), then sets its secrets.
 on:
   workflow_dispatch:
 
@@ -67,7 +68,10 @@ jobs:
         working-directory: apps/edge
         run: pnpm exec wrangler d1 migrations apply ether --remote
 
-      - name: Deploy Worker
+      - name: Build the web app
+        run: pnpm --filter @ether/web build
+
+      - name: Deploy Worker (site and API)
         working-directory: apps/edge
         run: pnpm exec wrangler deploy --var "APP_ORIGIN:${APP_ORIGIN}"
 

@@ -12,7 +12,6 @@ import {
   createPersonalWorkspaceSchema,
   filesResponseSchema,
   joinOrgResponseSchema,
-  joinOrgSchema,
   membersResponseSchema,
   mintRoleKeyResponseSchema,
   mintRoleKeySchema,

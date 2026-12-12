@@ -1,7 +1,8 @@
 # ETHER
 
-Real-time shared drafting workspace: a collaborative document editor with AI agents, workspace history and
-org roles. Runs on Cloudflare (Worker, D1, Durable Objects); Google sign-in. Architecture:
+Free collaborative workspace: a real-time document editor with history, saved Gemini chats, organisation roles
+and files. Runs on the Cloudflare free plan (one Worker, D1, Durable Objects) with Google sign-in and the free Gemini API
+tier. Claude, GPT and Stitch appear as "coming soon". Setup: [docs/SETUP.md](docs/SETUP.md). Architecture:
 [docs/architecture/ETHER_Architecture_v1.1.md](docs/architecture/ETHER_Architecture_v1.1.md), API and route
 contracts: [docs/CONTRACTS.md](docs/CONTRACTS.md), who owns what: [docs/ASSIGNMENTS.md](docs/ASSIGNMENTS.md).
 
@@ -12,12 +13,13 @@ apps/web            Astro + React (Vite, TypeScript strict), pnpm workspace pack
   src/styles          tokens.css (design variables), base.css, fonts.css
   src/app/components  presentational components, one CSS Module each (props only, no data fetching)
   src/app/features    workspace, ai, history (data and behaviour)
+  src/app/ui          app shell and screens: home, organisations, settings, projects, files, Gemini chat
   src/app/lib         API client, mock backend, query setup, collaboration provider
-  playwright/         e2e tests, baselines captured from prototype/, static server
+  playwright/         e2e tests (overflow, axe, keyboard), static server
   lighthouse/         Lighthouse CI config and the JS size budget script
 apps/edge           Cloudflare Worker (Hono, D1/Drizzle, Durable Objects); src/ai/prompts = prompt text
 packages/shared     roles, permissions, Zod schemas
-prototype/          the original HTML prototype, kept as the visual baseline
+prototype/          the original HTML prototype (reference only)
 ```
 
 ## Commands
@@ -31,8 +33,7 @@ pnpm test                    # unit tests (vitest) in every package
 ```
 In `apps/web`:
 ```
-pnpm test:e2e                # Playwright: visual, overflow, axe, keyboard (builds, then serves dist-e2e)
-pnpm test:e2e:baselines      # re-capture playwright/baselines/*.png from prototype/ (commit the result)
+pnpm test:e2e                # Playwright: overflow, axe, keyboard (builds with mocks, then serves dist-e2e)
 pnpm test:lh                 # build, then Lighthouse CI on / and /login/ (lighthouse/lighthouserc.cjs)
 pnpm size                    # build, then fail if /app shell JS exceeds 150 KB gzip (editor chunk excluded)
 ```

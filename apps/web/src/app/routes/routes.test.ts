@@ -30,13 +30,13 @@ describe("route table", () => {
     expect(matchRoutes(routes, "/elsewhere")).toBeNull();
   });
 
-  it("loads only the workspace route lazily and gives the tree error and loading boundaries", () => {
+  it("loads every screen but Home lazily and gives the tree error and loading boundaries", () => {
     const root = routes[0]!;
     expect(root.errorElement).toBeDefined();
     expect(root.hydrateFallbackElement).toBeDefined();
     const workspace = root.children?.find((r) => r.path === "o/:orgId/w/:workspaceId");
     expect(workspace?.lazy).toBeTypeOf("function");
     expect(root.children?.find((r) => r.path === "p/:workspaceId")?.lazy).toBeTypeOf("function");
-    expect(root.children?.find((r) => r.path === "o/:orgId/settings")?.lazy).toBeUndefined();
+    expect(root.children?.find((r) => r.path === "o/:orgId/settings")?.lazy).toBeTypeOf("function");
   });
 });

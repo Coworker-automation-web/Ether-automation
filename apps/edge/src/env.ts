@@ -3,6 +3,8 @@ export interface Env {
   WORKSPACE_ROOM: DurableObjectNamespace;
   QUOTA_GUARD: DurableObjectNamespace;
   APP_ORIGIN: string;
+  /** Built web app (Workers static assets). Absent in tests. */
+  ASSETS?: Fetcher;
   // Secrets
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

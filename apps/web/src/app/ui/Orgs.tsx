@@ -6,7 +6,8 @@ import { describeError } from "../lib/errors";
 import { queryKeys, useMe } from "../lib/queries";
 import { showToast } from "../lib/toast";
 import { Ico } from "./Ico";
-import { ErrorNotice, Loading, Modal, markClass } from "./bits";
+import { ErrorNotice, Loading, markClass } from "./bits";
+import { Modal } from "./Modal";
 
 export function Orgs() {
   const me = useMe();
