@@ -6,8 +6,18 @@ import {
   type AiKeyInfo,
   type AiTool,
   type AiUsageResponse,
+  type Chat,
+  type ChatMessage,
+  type FileItem,
+  type Member,
   type MeResponse,
+  type Membership,
+  type Org,
   type Role,
+  type RoleKeyInfo,
+  type Workspace,
+  normalizeRoleKey,
+  isRoleKeyFormat,
   type Snapshot,
   type SseEvent,
 } from "@ether/shared";
@@ -143,14 +153,40 @@ export function createMockApi(options: MockApiOptions = {}): EtherApi {
   };
   const strip = ({ content: _content, ...snapshot }: MockSnapshot): Snapshot => snapshot;
   const asRole = options.role;
-  const me: MeResponse =
-    asRole === undefined ? MOCK_ME : { ...MOCK_ME, memberships: MOCK_ME.memberships.map((m) => ({ ...m, role: asRole })) };
+  const memberships: Membership[] = MOCK_ME.memberships.map((m) => ({ ...m, ...(asRole === undefined ? {} : { role: asRole }) }));
+  const currentMe = (): MeResponse => ({ ...MOCK_ME, memberships: [...memberships] });
+
+  const demoUser = MOCK_ME.user;
+  const membersByOrg = new Map<string, Member[]>();
+  const membersOf = (orgId: string): Member[] => {
+    let list = membersByOrg.get(orgId);
+    if (!list) {
+      const mine = memberships.find((m) => m.orgId === orgId);
+      list = [
+        { userId: demoUser.id, name: demoUser.name, email: demoUser.email, picture: null, role: mine?.role ?? "admin", joinedAt: now() - 86400 * 20, aiKeyDelegated: false },
+        { userId: `${orgId}-u2`, name: "Arjun Mehta", email: "arjun@example.com", picture: null, role: "executive", joinedAt: now() - 86400 * 9, aiKeyDelegated: false },
+        { userId: `${orgId}-u3`, name: "Sara Khan", email: "sara@example.com", picture: null, role: "member", joinedAt: now() - 86400 * 3, aiKeyDelegated: false },
+      ];
+      membersByOrg.set(orgId, list);
+    }
+    return list;
+  };
+  const keysByOrg = new Map<string, RoleKeyInfo[]>();
+  const personal: Workspace[] = [
+    { id: "ws-personal-1", scope: "personal", orgId: null, ownerUserId: demoUser.id, kind: "draft", title: "Personal notes", createdAt: now() - 86400 * 4, updatedAt: now() - 3600 },
+  ];
+  const chats: Chat[] = [];
+  const messagesByChat = new Map<string, ChatMessage[]>();
+  const files: FileItem[] = [];
+  let chatCalls = 0;
+  const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  const randGroup = (): string => Array.from({ length: 4 }, () => CROCKFORD[Math.floor(Math.random() * CROCKFORD.length)]).join("");
   const resetAt = (): number => (Math.floor(now() / 86400) + 1) * 86400;
 
   return {
     async getMe(signal) {
       await sleep(delayMs, signal);
-      return me;
+      return currentMe();
     },
 
     async listSnapshots(workspaceId, signal) {
@@ -283,20 +319,194 @@ export function createMockApi(options: MockApiOptions = {}): EtherApi {
       return keys.has(orgId) ? { ok: true } : { ok: false, message: "No key is stored yet." };
     },
 
-    async uploadToPublicWorkspace(_orgId, file) {
+    async uploadToPublicWorkspace(orgId, file, visibility = "private") {
       await sleep(delayMs);
       if (file.size > MAX_UPLOAD_BYTES) {
         throw new ApiError("payload_too_large", "That file is too large to upload.");
       }
-      return {
+      const org = memberships.find((m) => m.orgId === orgId);
+      const upload = {
         id: `upload-${nextId++}`,
-        workspaceId: "mock-public",
+        workspaceId: org?.publicWorkspaceId ?? "mock-public",
         filename: file.name,
         contentType: file.type || "application/octet-stream",
         size: file.size,
-        visibility: "published" as const,
+        visibility,
         createdAt: now(),
       };
+      files.unshift({ ...upload, orgId, orgName: org?.orgName ?? "Organisation", uploadedByName: demoUser.name, mine: true });
+      return upload;
+    },
+
+    async logout() {
+      await sleep(delayMs);
+    },
+
+    async createOrg(name) {
+      await sleep(delayMs);
+      const id = `org-${nextId++}`;
+      const publicWorkspaceId = `ws-public-${id}`;
+      memberships.push({ orgId: id, orgName: name.trim(), role: "admin", publicWorkspaceId, aiKeyDelegated: false });
+      const org: Org = { id, name: name.trim(), createdAt: now(), publicWorkspaceId };
+      return org;
+    },
+
+    async joinOrg(roleKey) {
+      await sleep(delayMs);
+      if (!isRoleKeyFormat(roleKey) || normalizeRoleKey(roleKey).endsWith("0000")) {
+        throw new ApiError("key_invalid", "That passkey isn't valid, or it has expired.");
+      }
+      const id = `org-${nextId++}`;
+      const publicWorkspaceId = `ws-public-${id}`;
+      memberships.push({ orgId: id, orgName: "Joined team", role: "member", publicWorkspaceId, aiKeyDelegated: false });
+      return { org: { id, name: "Joined team", createdAt: now(), publicWorkspaceId }, role: "member" as const };
+    },
+
+    async listMembers(orgId) {
+      await sleep(delayMs);
+      return [...membersOf(orgId)];
+    },
+
+    async changeRole(orgId, userId, role, aiKeyDelegated) {
+      await sleep(delayMs);
+      const list = membersOf(orgId);
+      const i = list.findIndex((m) => m.userId === userId);
+      const target = list[i];
+      if (!target) throw new ApiError("not_found", "That member no longer exists.");
+      const next: Member = { ...target, role, aiKeyDelegated: role === "executive" ? (aiKeyDelegated ?? target.aiKeyDelegated ?? false) : false };
+      list[i] = next;
+      return next;
+    },
+
+    async removeMember(orgId, userId) {
+      await sleep(delayMs);
+      const list = membersOf(orgId);
+      membersByOrg.set(orgId, list.filter((m) => m.userId !== userId));
+    },
+
+    async transferAdmin(orgId, toUserId) {
+      await sleep(delayMs);
+      const list = membersOf(orgId).map((m) =>
+        m.userId === toUserId ? { ...m, role: "admin" as const } : m.userId === demoUser.id ? { ...m, role: "executive" as const } : m,
+      );
+      membersByOrg.set(orgId, list);
+      const mine = memberships.findIndex((m) => m.orgId === orgId);
+      const current = memberships[mine];
+      if (current) memberships[mine] = { ...current, role: "executive" };
+    },
+
+    async listRoleKeys(orgId) {
+      await sleep(delayMs);
+      return [...(keysByOrg.get(orgId) ?? [])];
+    },
+
+    async mintRoleKey(orgId, input) {
+      await sleep(delayMs);
+      const role = input.role ?? "member";
+      const expiresInHours = input.expiresInHours ?? 72;
+      const maxUses = input.maxUses ?? 1;
+      const info: RoleKeyInfo = {
+        id: `key-${nextId++}`,
+        role,
+        label: input.label ?? "",
+        expiresAt: now() + expiresInHours * 3600,
+        maxUses,
+        uses: 0,
+        revokedAt: null,
+        createdAt: now(),
+      };
+      keysByOrg.set(orgId, [info, ...(keysByOrg.get(orgId) ?? [])]);
+      const { uses: _u, revokedAt: _r, ...rest } = info;
+      return { ...rest, key: `ETH-${randGroup()}-${randGroup()}-${randGroup()}-${randGroup()}-${randGroup()}` };
+    },
+
+    async revokeRoleKey(orgId, keyId) {
+      await sleep(delayMs);
+      keysByOrg.set(
+        orgId,
+        (keysByOrg.get(orgId) ?? []).map((k) => (k.id === keyId ? { ...k, revokedAt: now() } : k)),
+      );
+    },
+
+    async listPersonalWorkspaces(signal) {
+      await sleep(delayMs, signal);
+      return [...personal];
+    },
+
+    async createPersonalWorkspace(title) {
+      await sleep(delayMs);
+      const ws: Workspace = { id: `ws-personal-${nextId++}`, scope: "personal", orgId: null, ownerUserId: demoUser.id, kind: "draft", title, createdAt: now(), updatedAt: now() };
+      personal.unshift(ws);
+      return ws;
+    },
+
+    async getPublicWorkspace(orgId, signal) {
+      await sleep(delayMs, signal);
+      const m = memberships.find((x) => x.orgId === orgId);
+      if (!m) throw new ApiError("not_found", "Organisation not found.");
+      return { id: m.publicWorkspaceId, scope: "organisation", orgId, ownerUserId: null, kind: "draft", title: "Public Workspace", createdAt: now() - 86400 * 20, updatedAt: now() - 600 };
+    },
+
+    async listChats(signal) {
+      await sleep(delayMs, signal);
+      return [...chats].sort((a, b) => b.updatedAt - a.updatedAt);
+    },
+
+    async createChat(title) {
+      await sleep(delayMs);
+      const chat: Chat = { id: `chat-${nextId++}`, model: "gemini", title: title ?? "New chat", createdAt: now(), updatedAt: now() };
+      chats.unshift(chat);
+      messagesByChat.set(chat.id, []);
+      return chat;
+    },
+
+    async getChat(chatId, signal) {
+      await sleep(delayMs, signal);
+      const chat = chats.find((c) => c.id === chatId);
+      if (!chat) throw new ApiError("not_found", "That chat doesn't exist.");
+      return { chat, messages: [...(messagesByChat.get(chatId) ?? [])] };
+    },
+
+    async deleteChat(chatId) {
+      await sleep(delayMs);
+      const i = chats.findIndex((c) => c.id === chatId);
+      if (i >= 0) chats.splice(i, 1);
+      messagesByChat.delete(chatId);
+    },
+
+    async *sendChatMessage(chatId, input, signal) {
+      const chat = chats.find((c) => c.id === chatId);
+      if (!chat) throw new ApiError("not_found", "That chat doesn't exist.");
+      const prompt = input.prompt;
+      await sleep(delayMs, signal);
+      if (prompt.includes("[daily]")) throw new ApiError("daily_limit", "Daily platform limit reached.", { resetAt: resetAt() });
+      if (chatCalls >= 40 || prompt.includes("[limit]")) throw new ApiError("ai_limit_reached", "Daily chat limit reached.", { resetAt: resetAt() });
+      chatCalls += 1;
+      const list = messagesByChat.get(chatId) ?? [];
+      list.push({ id: `m-${nextId++}`, role: "user", content: prompt, createdAt: now() });
+      if (chat.title === "New chat") chat.title = prompt.slice(0, 60);
+      const reply = prompt.includes("[xss]")
+        ? HOSTILE_MARKDOWN
+        : `Here is a quick answer from **Gemini** (demo).\n\n- You asked: ${prompt.slice(0, 80)}\n- This reply is canned in mock mode\n\n\`\`\`js\nconsole.log("hello");\n\`\`\``;
+      let acc = "";
+      for (const chunk of chunkText(reply)) {
+        await sleep(streamDelayMs, signal);
+        acc += chunk;
+        yield { event: "text", data: { text: chunk } } satisfies SseEvent;
+      }
+      list.push({ id: `m-${nextId++}`, role: "assistant", content: acc, createdAt: now() });
+      messagesByChat.set(chatId, list);
+      chat.updatedAt = now();
+      yield { event: "done", data: { route: input.agent ?? "default", usage: { tokensIn: Math.ceil(prompt.length / 4), tokensOut: Math.ceil(acc.length / 4) } } } satisfies SseEvent;
+    },
+
+    async listFiles(signal) {
+      await sleep(delayMs, signal);
+      return [...files];
+    },
+
+    fileDownloadUrl(uploadId) {
+      return `/api/files/${encodeURIComponent(uploadId)}/download`;
     },
   };
 }

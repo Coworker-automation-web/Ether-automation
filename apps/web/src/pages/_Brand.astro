@@ -1,0 +1,9 @@
+---
+const { href = '/' } = Astro.props;
+---
+<a class="ui-brand" href={href} aria-label="Ether home">
+  <span class="ui-mark" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18" /></svg>
+  </span>
+  <span class="ui-word"><b>ETHER</b></span>
+</a>

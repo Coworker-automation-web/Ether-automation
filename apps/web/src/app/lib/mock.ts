@@ -2,6 +2,14 @@ import {
   aiGenerateSchema,
   aiSummarizeSchema,
   API_ROUTES,
+  changeRoleSchema,
+  createChatSchema,
+  createOrgSchema,
+  createPersonalWorkspaceSchema,
+  joinOrgSchema,
+  mintRoleKeySchema,
+  sendChatMessageSchema,
+  transferAdminSchema,
   ERROR_STATUS,
   errorBody,
   nameVersionSchema,
@@ -99,6 +107,36 @@ export function matchRoute(method: string, pathname: string): { key: RouteKey; p
 
 // ---------- Handlers ----------
 
+async function streamResponse(source: AsyncIterable<SseEvent>): Promise<Response> {
+  const iterator = source[Symbol.asyncIterator]();
+  // Limit failures happen before the first token. Read one event up front so they can be
+  // answered as a normal non-2xx response, like the server does, instead of inside the stream.
+  let first: IteratorResult<SseEvent>;
+  try {
+    first = await iterator.next();
+  } catch (err) {
+    if (err instanceof ApiError) return errorResponse(err);
+    throw err;
+  }
+  let pending: IteratorResult<SseEvent> | null = first;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const next = pending ?? (await iterator.next());
+        pending = null;
+        if (next.done) controller.close();
+        else controller.enqueue(sseBlock(next.value));
+      } catch (err) {
+        controller.error(err);
+      }
+    },
+    async cancel() {
+      await iterator.return?.();
+    },
+  });
+  return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+}
+
 function createHandlers(api: EtherApi): Partial<Record<RouteKey, Handler>> {
   const param = (req: MockRequest, name: string): string => req.params[name] ?? "";
 
@@ -125,33 +163,7 @@ function createHandlers(api: EtherApi): Partial<Record<RouteKey, Handler>> {
 
     "POST /api/ai/generate": async (req) => {
       const input = parseBody(aiGenerateSchema, req.body);
-      const iterator = api.generate(input, req.signal)[Symbol.asyncIterator]();
-      // Limit failures happen before the first token. Read one event up front so they can be
-      // answered as a normal non-2xx response, like the server does, instead of inside the stream.
-      let first: IteratorResult<SseEvent>;
-      try {
-        first = await iterator.next();
-      } catch (err) {
-        if (err instanceof ApiError) return errorResponse(err);
-        throw err;
-      }
-      let pending: IteratorResult<SseEvent> | null = first;
-      const stream = new ReadableStream<Uint8Array>({
-        async pull(controller) {
-          try {
-            const next = pending ?? (await iterator.next());
-            pending = null;
-            if (next.done) controller.close();
-            else controller.enqueue(sseBlock(next.value));
-          } catch (err) {
-            controller.error(err);
-          }
-        },
-        async cancel() {
-          await iterator.return?.();
-        },
-      });
-      return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+      return streamResponse(api.generate(input, req.signal));
     },
 
     "GET /api/orgs/:orgId/ai-keys": async (req) => json({ keys: await api.listAiKeys(param(req, "orgId")) }),
@@ -175,8 +187,90 @@ function createHandlers(api: EtherApi): Partial<Record<RouteKey, Handler>> {
     "POST /api/orgs/:orgId/public-workspace/uploads": async (req) => {
       const file = req.form?.get("file");
       if (!(file instanceof File)) throw new ApiError("validation", "No file was sent");
-      return json({ upload: await api.uploadToPublicWorkspace(param(req, "orgId"), file) }, 201);
+      const vis = req.form?.get("visibility");
+      const visibility = vis === "published" ? "published" : "private";
+      return json({ upload: await api.uploadToPublicWorkspace(param(req, "orgId"), file, visibility) }, 201);
     },
+
+    "POST /api/auth/logout": async () => {
+      await api.logout();
+      return new Response(null, { status: 204 });
+    },
+
+    "POST /api/orgs": async (req) => {
+      const { name } = parseBody(createOrgSchema, req.body);
+      return json({ org: await api.createOrg(name) }, 201);
+    },
+
+    "POST /api/orgs/join": async (req) => {
+      const { roleKey } = parseBody(joinOrgSchema, req.body);
+      return json(await api.joinOrg(roleKey));
+    },
+
+    "GET /api/orgs/:orgId/members": async (req) => json({ members: await api.listMembers(param(req, "orgId")) }),
+
+    "PATCH /api/orgs/:orgId/members/:userId/role": async (req) => {
+      const { role, aiKeyDelegated } = parseBody(changeRoleSchema, req.body);
+      return json({ member: await api.changeRole(param(req, "orgId"), param(req, "userId"), role, aiKeyDelegated) });
+    },
+
+    "DELETE /api/orgs/:orgId/members/:userId": async (req) => {
+      await api.removeMember(param(req, "orgId"), param(req, "userId"));
+      return new Response(null, { status: 204 });
+    },
+
+    "POST /api/orgs/:orgId/admin/transfer": async (req) => {
+      const { toUserId } = parseBody(transferAdminSchema, req.body);
+      await api.transferAdmin(param(req, "orgId"), toUserId);
+      return json({ adminUserId: toUserId });
+    },
+
+    "GET /api/orgs/:orgId/keys": async (req) => json({ keys: await api.listRoleKeys(param(req, "orgId")) }),
+
+    "POST /api/orgs/:orgId/keys": async (req) => {
+      const input = parseBody(mintRoleKeySchema, req.body);
+      return json(await api.mintRoleKey(param(req, "orgId"), input), 201);
+    },
+
+    "DELETE /api/orgs/:orgId/keys/:keyId": async (req) => {
+      await api.revokeRoleKey(param(req, "orgId"), param(req, "keyId"));
+      return new Response(null, { status: 204 });
+    },
+
+    "GET /api/personal/workspaces": async (req) => json({ workspaces: await api.listPersonalWorkspaces(req.signal) }),
+
+    "POST /api/personal/workspaces": async (req) => {
+      const { title } = parseBody(createPersonalWorkspaceSchema, req.body);
+      return json({ workspace: await api.createPersonalWorkspace(title) }, 201);
+    },
+
+    "GET /api/orgs/:orgId/public-workspace": async (req) => {
+      const workspace = await api.getPublicWorkspace(param(req, "orgId"), req.signal);
+      const me = await api.getMe(req.signal);
+      const role = me.memberships.find((m) => m.orgId === param(req, "orgId"))?.role ?? "viewer";
+      return json({ workspace, role });
+    },
+
+    "GET /api/chats": async (req) => json({ chats: await api.listChats(req.signal) }),
+
+    "POST /api/chats": async (req) => {
+      const { title } = parseBody(createChatSchema, req.body ?? {});
+      return json({ chat: await api.createChat(title) }, 201);
+    },
+
+    "GET /api/chats/:chatId/messages": async (req) => json(await api.getChat(param(req, "chatId"), req.signal)),
+
+    "DELETE /api/chats/:chatId": async (req) => {
+      await api.deleteChat(param(req, "chatId"));
+      return new Response(null, { status: 204 });
+    },
+
+    "POST /api/chats/:chatId/messages": async (req) => {
+      const input = parseBody(sendChatMessageSchema, req.body);
+      return streamResponse(api.sendChatMessage(param(req, "chatId"), input, req.signal));
+    },
+
+    "GET /api/files": async (req) => json({ files: await api.listFiles(req.signal) }),
   };
 }
 

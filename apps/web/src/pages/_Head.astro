@@ -1,8 +1,9 @@
 ---
 // Shared <head> contents. Underscore prefix keeps Astro from routing this file as a page.
 import '../styles/base.css';
-import playfairNormal from '@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2?url';
-import jakartaNormal from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url';
+import '../styles/ether.css';
+import instrumentNormal from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
+import interNormal from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 
 interface Props {
   title: string;
@@ -18,11 +19,11 @@ const ogImage = Astro.site ? new URL('/og-image.png', Astro.site).href : '/og-im
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>{title}</title>
 <meta name="description" content={description} />
-<meta name="theme-color" content="#F7F3EE" />
+<meta name="theme-color" content="#F7F6FB" />
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-<link rel="preload" href={jakartaNormal} as="font" type="font/woff2" crossorigin />
-<link rel="preload" href={playfairNormal} as="font" type="font/woff2" crossorigin />
+<link rel="preload" href={interNormal} as="font" type="font/woff2" crossorigin />
+<link rel="preload" href={instrumentNormal} as="font" type="font/woff2" crossorigin />
 
 <meta property="og:type" content="website" />
 <meta property="og:title" content={title} />

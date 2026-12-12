@@ -36,19 +36,19 @@ async function tabUntil(page: Page, match: (s: Stop) => boolean, max = 80): Prom
 
 test('landing: Tab reaches the nav links and the call to action, with a visible focus ring', async ({ page }) => {
   await gotoReady(page, '/');
-  const home = await tabUntil(page, (s) => s.role === 'link' && /home/i.test(s.name));
+  const home = await tabUntil(page, (s) => s.role === 'link' && /ether home/i.test(s.name));
   expect(home.at(-1)?.focusVisible).toBe(true);
-  await tabUntil(page, (s) => s.role === 'link' && /workspaces/i.test(s.name));
-  const cta = await tabUntil(page, (s) => /get started/i.test(s.name));
+  await tabUntil(page, (s) => s.role === 'link' && /sign in/i.test(s.name));
+  const cta = await tabUntil(page, (s) => /continue with google/i.test(s.name));
   expect(cta.at(-1)?.focusVisible).toBe(true);
 });
 
-test('app shell: Tab reaches the sidebar nav, search, notifications and account', async ({ page }) => {
+test('app shell: Tab reaches the sidebar nav, the AI models and the account menu', async ({ page }) => {
   await gotoReady(page, '/app');
-  await tabUntil(page, (s) => s.role === 'link' && /workspaces/i.test(s.name));
-  await tabUntil(page, (s) => s.role === 'textbox' && /search/i.test(s.name));
-  await tabUntil(page, (s) => s.role === 'button' && /notifications/i.test(s.name));
-  const account = await tabUntil(page, (s) => s.role === 'button' && /account/i.test(s.name));
+  await tabUntil(page, (s) => s.role === 'link' && /^home$/i.test(s.name));
+  await tabUntil(page, (s) => s.role === 'link' && /organisations/i.test(s.name));
+  await tabUntil(page, (s) => s.role === 'link' && /^gemini/i.test(s.name));
+  const account = await tabUntil(page, (s) => s.role === 'button' && /admin|member|executive|viewer/i.test(s.name));
   expect(account.at(-1)?.focusVisible).toBe(true);
 });
 

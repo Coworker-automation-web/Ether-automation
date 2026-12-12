@@ -18,7 +18,53 @@ export const queryKeys = {
   history: (workspaceId: string) => ["history", workspaceId] as const,
   aiUsage: () => ["ai", "usage"] as const,
   aiKeys: (orgId: string) => ["ai", "keys", orgId] as const,
+  personal: () => ["personal"] as const,
+  chats: () => ["chats"] as const,
+  chat: (chatId: string) => ["chats", chatId] as const,
+  files: () => ["files"] as const,
+  members: (orgId: string) => ["members", orgId] as const,
+  roleKeys: (orgId: string) => ["role-keys", orgId] as const,
+  publicWorkspace: (orgId: string) => ["public-workspace", orgId] as const,
 };
+
+export function usePersonalWorkspaces() {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.personal(), queryFn: ({ signal }) => api.listPersonalWorkspaces(signal) });
+}
+
+export function useChats() {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.chats(), queryFn: ({ signal }) => api.listChats(signal) });
+}
+
+export function useChat(chatId: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: queryKeys.chat(chatId ?? "none"),
+    queryFn: ({ signal }) => api.getChat(chatId ?? "", signal),
+    enabled: chatId !== null,
+  });
+}
+
+export function useFiles() {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.files(), queryFn: ({ signal }) => api.listFiles(signal) });
+}
+
+export function useMembers(orgId: string) {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.members(orgId), queryFn: () => api.listMembers(orgId) });
+}
+
+export function useRoleKeys(orgId: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.roleKeys(orgId), queryFn: () => api.listRoleKeys(orgId), enabled });
+}
+
+export function usePublicWorkspace(orgId: string) {
+  const api = useApi();
+  return useQuery({ queryKey: queryKeys.publicWorkspace(orgId), queryFn: ({ signal }) => api.getPublicWorkspace(orgId, signal) });
+}
 
 /** GET /api/me: who is signed in and their memberships. A 401 redirects to /login (see api.ts). */
 export function useMe(): UseQueryResult<MeResponse, ApiError> {

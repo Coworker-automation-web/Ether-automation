@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 export const PUBLIC_ROUTES = ['/', '/login/'];
-export const APP_ROUTES = ['/app'];
+export const APP_ROUTES = ['/app', '/app/orgs', '/app/projects', '/app/files', '/app/ai/gemini', '/app/ai/claude'];
 /** Dev-only pages; present in the e2e build only (PUBLIC_E2E_PAGES=1). */
 export const DEV_ROUTES = ['/dev/components', '/dev/workspace'];
 /** Routes covered by the axe test. */

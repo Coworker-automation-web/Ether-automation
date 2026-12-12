@@ -1,76 +1,113 @@
 ---
 import Head from './_Head.astro';
-import { navItems } from './_nav';
-import shell from '../app/components/AppShell.module.css';
-import landing from '../app/components/LandingContent.module.css';
-import { Sidebar } from '../app/components/Sidebar';
-import { Topbar } from '../app/components/Topbar';
-import Hero from '../app/components/Hero.astro';
-import CreateWorkspaceCard from '../app/components/CreateWorkspaceCard.astro';
-import FeatureGrid from '../app/components/FeatureGrid.astro';
-import TeamsSection from '../app/components/TeamsSection.astro';
+import Brand from './_Brand.astro';
+import Ambient from './_Ambient.astro';
 
 const features = [
-  { icon: 'zap', titleLines: ['Real-time', 'Collaboration'], description: 'Work together, instantly.' },
-  { icon: 'box', titleLines: ['AI-Powered', 'Productivity'], description: 'Build smarter, faster.' },
-  { icon: 'shield-check', titleLines: ['Secure & Private'], description: 'Your data, your control.' },
-  { icon: 'grid', titleLines: ['Flexible Workspaces'], description: 'Organise your work your way.' },
+  ['M12 3v18M3 12h18', 'Real-time workspaces', 'Write together in a shared editor with live cursors, history and restore.'],
+  ['M4 5h16v11H8l-4 4z', 'Gemini chat', 'Saved conversations with Gemini, streaming answers and optional web search.'],
+  ['M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z', 'Roles and passkeys', 'Admin, executive, member and viewer roles, joined with a role key.'],
+  ['M6 3h9l4 4v14H6z', 'Files', 'Upload files to an organisation, keep them private or publish them to the team.'],
 ] as const;
+const free = [
+  'Google sign-in, no passwords',
+  'Gemini on the free API tier',
+  'Unlimited organisations and workspaces',
+  'Real-time editor with history',
+  'Roles, passkeys and organisation files',
+  'No card, no trial, no paid plans',
+];
 ---
 
 <html lang="en">
   <head>
     <Head
-      title="Ether – Elevate the way you work, Together."
-      description="Plan, create, and collaborate — all in one powerful workspace for your team and ideas."
+      title="Ether – a free workspace with Gemini built in"
+      description="Plan, write and collaborate with your team and chat with Gemini. Completely free."
     />
   </head>
-  <body>
-    <div class={shell.container}>
-      <Sidebar
-        homeHref="/"
-        items={navItems('/')}
-        footer={{ titleLines: ['Build. Collaborate.', 'Grow together.'], markAbove: true }}
-      />
+  <body class="ether-body">
+    <Ambient />
+    <div class="land">
+      <nav class="land-nav" aria-label="Main">
+        <Brand />
+        <div class="land-nav-cta">
+          <a class="land-nav-link" href="#models">Models</a>
+          <a class="land-nav-link" href="#features">Features</a>
+          <a class="ui-btn ghost sm" href="/login/">Sign in</a>
+          <a class="ui-btn primary sm" href="/login/">Get started</a>
+        </div>
+      </nav>
 
-      <div class={shell.main}>
-        <Topbar initials="V" />
+      <main>
+      <div class="land-hero">
+        <p class="land-pre"><i></i>Free workspace · Gemini built in</p>
+        <h1 class="land-h1">Elevate the way you work, <em>together.</em></h1>
+        <p class="land-desc">
+          <strong>One shared place</strong> to plan, write and chat with AI. Sign in with Google and start for free. Claude, GPT and Stitch are on the way.
+        </p>
+        <div class="land-stats">
+          <div class="land-stat"><b><span>$0</span></b><small>forever, no card</small></div>
+          <div class="land-stat"><b><span>4</span></b><small>roles with passkeys</small></div>
+          <div class="land-stat"><b><span>Live</span></b><small>shared editing</small></div>
+        </div>
+        <div class="land-cta">
+          <a class="ui-btn primary lg" href="/login/">Continue with Google</a>
+          <a class="ui-btn ghost lg" href="#features">See what's inside</a>
+        </div>
 
-        <main class={landing.content}>
-          <Hero
-            badgeLabel="A collaborative workspace"
-            headingLines={['Elevate the way', 'you work,']}
-            headingEmphasis="Together."
-            description="Plan, create, and collaborate — all in one powerful workspace for your team and ideas."
-            primaryLabel="Get Started"
-            primaryHref="/login"
-            secondaryLabel="Learn More"
-            secondaryHref="#create-workspace"
-            avatarInitials={['A', 'M', 'S']}
-          />
-
-          <CreateWorkspaceCard
-            id="create-workspace"
-            tagLabel="Start with Ether"
-            titleLines={['Create your', 'workspace']}
-            description="Turn ideas into action. Start a new workspace and bring your team together."
-            ctaLabel="New Workspace"
-            ctaHref="/login"
-          />
-
-          <FeatureGrid id="features" items={features.map((f) => ({ ...f, titleLines: [...f.titleLines] }))} />
-
-          <TeamsSection
-            eyebrow="Built for teams"
-            titleLines={['One space.', 'Infinite possibilities.']}
-            description="Bring your team, ideas and goals together on Ether."
-            ctaLabel="Explore Features"
-            ctaHref="#features"
-          />
-        </main>
+        <section class="land-panel" id="models" aria-labelledby="fleet-h">
+          <h2 id="fleet-h">AI models</h2>
+          <div class="land-fleet">
+            <div class="land-model"><span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="#4b2ecc" stroke-width="1.8" stroke-linecap="round"><path d="M12 3c.6 5 4 8.4 9 9-5 .6-8.4 4-9 9-.6-5-4-8.4-9-9 5-.6 8.4-4 9-9z"/></svg></span><div><strong>Gemini</strong><span>Free, available now</span><br /><em class="live">Live</em></div></div>
+            <div class="land-model dim"><span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="#6a6283" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3 6.3 17.7"/></svg></span><div><strong>Claude</strong><span>Coming later</span><br /><em>Coming soon</em></div></div>
+            <div class="land-model dim"><span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="#6a6283" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8"/></svg></span><div><strong>GPT</strong><span>Coming later</span><br /><em>Coming soon</em></div></div>
+            <div class="land-model dim"><span class="g"><svg viewBox="0 0 24 24" fill="none" stroke="#6a6283" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="3"/></svg></span><div><strong>Stitch</strong><span>Coming later</span><br /><em>Coming soon</em></div></div>
+          </div>
+        </section>
       </div>
-    </div>
 
-    <script src="./_landing-scroll.ts"></script>
+      <section class="land-section" id="features" aria-labelledby="feat-h">
+        <div class="land-head">
+          <p class="land-eyebrow">Features</p>
+          <h2 id="feat-h">Everything a team needs, <em>nothing to pay.</em></h2>
+        </div>
+        <div class="land-features">
+          {features.map(([d, t, p]) => (
+            <article class="land-feature">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={d} /></svg></span>
+              <h3>{t}</h3>
+              <p>{p}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section class="land-section" id="pricing" aria-labelledby="price-h">
+        <div class="land-head">
+          <p class="land-eyebrow">Pricing</p>
+          <h2 id="price-h">One plan. <em>Free.</em></h2>
+        </div>
+        <div class="land-plans">
+          <div class="land-plan featured">
+            <h3>Ether</h3>
+            <p class="price">$0<small>forever</small></p>
+            <ul>
+              {free.map((f) => (
+                <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>{f}</li>
+              ))}
+            </ul>
+            <a class="ui-btn primary block" href="/login/">Get started free</a>
+          </div>
+        </div>
+      </section>
+
+      </main>
+
+      <footer class="land-footer">
+        <Brand />
+        <span>Free to use. Gemini runs on free API quotas, so heavy use may pause until the daily limit resets.</span>
+      </footer>
+    </div>
   </body>
 </html>

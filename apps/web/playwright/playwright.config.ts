@@ -10,8 +10,6 @@ export default defineConfig({
   testDir: './tests',
   outputDir: './results',
   reporter: [['list'], ['html', { outputFolder: './report', open: 'never' }]],
-  // Baselines are captured from the prototype (see capture-baselines.mjs), so they are not per-platform.
-  snapshotPathTemplate: '{testDir}/../baselines/{arg}{ext}',
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,

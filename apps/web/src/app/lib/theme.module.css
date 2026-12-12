@@ -5,43 +5,44 @@
  */
 .theme {
   /* Surface colors */
-  --bg-page: #F7F3EE;
-  --bg-sidebar: #F7F3EE;
+  --bg-page: #F7F6FB;
+  --bg-sidebar: #F7F6FB;
   --bg-surface: #FFFFFF;
-  --bg-surface-elevated: #FCFAF8;
-  --bg-pill: #EDE4D9;
-  --bg-pill-hover: #E3D9CC;
-  --bg-input: #F8F5F1;
-  --bg-tag: #EFE8DE;
+  --bg-surface-elevated: #FBFAFF;
+  --bg-pill: #EEEAFB;
+  --bg-pill-hover: #E4DEF8;
+  --bg-input: #F8F6FD;
+  --bg-tag: #EFEBFB;
 
-  /* Text colors */
-  --text-main: #25180E;
-  --text-body: #4A3A2C;
-  --text-muted: #7E6F62;
-  --text-faint: #A6998C;
+  /* Text colors (muted and faint keep WCAG AA on --bg-page: 5.3:1 and 4.6:1) */
+  --text-main: #0D0B14;
+  --text-body: #2B253A;
+  --text-muted: #6A6283;
+  --text-faint: #736B8D;
   --text-inverse: #FFFFFF;
 
   /* Accent & Action colors */
-  --btn-primary: #5C4028;
-  --btn-primary-hover: #47311F;
-  --accent-gold: #C4A78E;
-  --accent-green: #4D8B52;
-  --accent-terracotta: #7B5C45;
+  --btn-primary: #2E2352;
+  --btn-primary-hover: #1C1530;
+  --accent-gold: #7B5CFF;
+  --accent-green: #0B7A5E;
+  --accent-terracotta: #4B2ECC;
 
   /* Borders & Dividers */
-  --border-main: #E8DFD5;
-  --border-light: #EFE8DE;
-  --border-card: #ECE3D7;
+  --border-main: #E6E1F3;
+  --border-light: #EEE9F8;
+  --border-card: #E9E4F5;
 
   /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(60, 40, 20, 0.04);
-  --shadow-md: 0 4px 16px rgba(60, 40, 20, 0.06);
-  --shadow-lg: 0 12px 36px rgba(50, 32, 16, 0.09);
-  --shadow-modal: 0 20px 60px rgba(45, 28, 14, 0.16);
+  --shadow-sm: 0 1px 3px rgba(44, 22, 100, 0.05);
+  --shadow-md: 0 4px 16px rgba(44, 22, 100, 0.07);
+  --shadow-lg: 0 12px 36px rgba(44, 22, 100, 0.1);
+  --shadow-modal: 0 20px 60px rgba(30, 14, 80, 0.2);
 
-  /* Typography (fonts are self-hosted by the shell; fallbacks keep layout stable until they load) */
-  --font-serif: 'Playfair Display', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Typography: Instrument Sans for headings, Inter for the interface (self-hosted, see fonts.css) */
+  --font-serif: 'Instrument Sans', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-logo: 'Bricolage Grotesque', 'Instrument Sans', system-ui, sans-serif;
 
   /* Radii */
   --radius-sm: 8px;

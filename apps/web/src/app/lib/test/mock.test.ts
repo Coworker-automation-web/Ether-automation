@@ -101,7 +101,7 @@ describe("routing and sign-in", () => {
   });
 
   it("answers 501 for a real route the mock does not implement", async () => {
-    const res = await setup().fetchImpl("/api/orgs/o1/members");
+    const res = await setup().fetchImpl("/api/files/u1/download");
     expect(res.status).toBe(501);
   });
 
@@ -177,5 +177,62 @@ describe("the client works against the mock without its own redirect hook", () =
     const c = createApiClient({ fetchImpl: createMockFetch({ delayMs: 0 }), onUnauthorized: () => undefined });
     const res = await c.send({ method: "GET", path: "/api/me" });
     expect(res.status).toBe(200);
+  });
+});
+
+describe("organisations, chats and files through the real client", () => {
+  it("creates and joins organisations and mints a one-time passkey", async () => {
+    const { api } = setup();
+    const org = await api.createOrg("Acme");
+    expect((await api.getMe()).memberships.map((m) => m.orgName)).toContain("Acme");
+    const minted = await api.mintRoleKey(org.id, { role: "member", label: "Team", maxUses: 2 });
+    expect(minted.key).toMatch(/^ETH-/);
+    const listed = await api.listRoleKeys(org.id);
+    expect(listed).toHaveLength(1);
+    expect(JSON.stringify(listed)).not.toContain(minted.key);
+    await api.revokeRoleKey(org.id, minted.id);
+    expect((await api.listRoleKeys(org.id))[0]?.revokedAt).not.toBeNull();
+    await expect(api.joinOrg("nonsense")).rejects.toMatchObject({ code: "key_invalid" });
+  });
+
+  it("saves a chat, streams a reply, retitles and deletes it", async () => {
+    const { api } = setup();
+    const chat = await api.createChat();
+    let text = "";
+    let done = false;
+    for await (const ev of api.sendChatMessage(chat.id, { prompt: "Plan my week" })) {
+      if (ev.event === "text") text += ev.data.text;
+      if (ev.event === "done") done = true;
+    }
+    expect(done).toBe(true);
+    expect(text).toContain("Gemini");
+    const loaded = await api.getChat(chat.id);
+    expect(loaded.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
+    expect(loaded.chat.title).toBe("Plan my week");
+    await api.deleteChat(chat.id);
+    expect(await api.listChats()).toEqual([]);
+  });
+
+  it("answers a chat limit before the stream starts", async () => {
+    const { api } = setup();
+    const chat = await api.createChat();
+    const run = async () => {
+      for await (const _ of api.sendChatMessage(chat.id, { prompt: "[limit]" })) void _;
+    };
+    await expect(run()).rejects.toMatchObject({ code: "ai_limit_reached" });
+  });
+
+  it("lists uploaded files with their visibility", async () => {
+    const { api } = setup();
+    await api.uploadToPublicWorkspace("org-demo", new File(["x"], "n.txt", { type: "text/plain" }), "published");
+    const files = await api.listFiles();
+    expect(files[0]).toMatchObject({ filename: "n.txt", visibility: "published", mine: true, orgName: "Ether Demo" });
+    expect(api.fileDownloadUrl("a b")).toBe("/api/files/a%20b/download");
+  });
+
+  it("creates private workspaces", async () => {
+    const { api } = setup();
+    const ws = await api.createPersonalWorkspace("Notes 2");
+    expect((await api.listPersonalWorkspaces()).map((w) => w.id)).toContain(ws.id);
   });
 });

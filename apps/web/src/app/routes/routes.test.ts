@@ -19,6 +19,12 @@ describe("route table", () => {
     expect(match("/app/o/org-1/settings")?.at(-1)).toMatchObject({ id: "o/:orgId/settings", params: { orgId: "org-1" } });
   });
 
+  it("matches the new screens", () => {
+    for (const p of ["/app/orgs", "/app/projects", "/app/files", "/app/ai/gemini", "/app/ai/gemini/chat-1", "/app/p/ws-1"]) {
+      expect(match(p)?.at(-1)?.id, p).not.toBe("*");
+    }
+  });
+
   it("sends unknown /app paths to the not-found route and everything else to no route", () => {
     expect(match("/app/nope/at/all")?.at(-1)?.id).toBe("*");
     expect(matchRoutes(routes, "/elsewhere")).toBeNull();
@@ -30,6 +36,7 @@ describe("route table", () => {
     expect(root.hydrateFallbackElement).toBeDefined();
     const workspace = root.children?.find((r) => r.path === "o/:orgId/w/:workspaceId");
     expect(workspace?.lazy).toBeTypeOf("function");
+    expect(root.children?.find((r) => r.path === "p/:workspaceId")?.lazy).toBeTypeOf("function");
     expect(root.children?.find((r) => r.path === "o/:orgId/settings")?.lazy).toBeUndefined();
   });
 });

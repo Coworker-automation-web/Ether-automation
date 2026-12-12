@@ -1,8 +1,6 @@
 ---
 import Head from '../_Head.astro';
-import shell from '../../app/components/AppShell.module.css';
-import { Sidebar, type SidebarNavItem } from '../../app/components/Sidebar';
-import { Topbar } from '../../app/components/Topbar';
+import Ambient from '../_Ambient.astro';
 import AppRoutes from '../../app/routes/AppRoutes';
 
 // One static page serves every /app/* URL; React Router takes over in the browser. In production the
@@ -10,53 +8,14 @@ import AppRoutes from '../../app/routes/AppRoutes';
 export function getStaticPaths() {
   return [{ params: { path: undefined } }];
 }
-
-const navItems: SidebarNavItem[] = [
-  { label: 'Home', href: '/', icon: 'home' },
-  { label: 'Workspaces', href: '/app', icon: 'grid', current: true },
-  { label: 'Library', href: '#', icon: 'folder' },
-  { label: 'Agents', href: '#', icon: 'agents' },
-  { label: 'Templates', href: '#', icon: 'templates' },
-  { label: 'Pricing', href: '#', icon: 'tag' },
-  { label: 'Settings', href: '/app', icon: 'settings' },
-];
 ---
 
 <html lang="en">
   <head>
-    <Head title="Workspace – Ether" description="Your Ether workspace." />
+    <Head title="Ether" description="Your Ether workspace." />
   </head>
-  <body>
-    <div class={shell.container}>
-      <Sidebar
-        homeHref="/"
-        items={navItems}
-        footer={{ titleLines: ['Build. Collaborate.', 'Grow together.'], markAbove: true }}
-      />
-      <div class={shell.main}>
-        <Topbar initials="V" />
-        <main class="content">
-          <h1 class="sr-only">Workspaces</h1>
-          <AppRoutes client:only="react" />
-        </main>
-      </div>
-    </div>
+  <body class="ether-body">
+    <Ambient />
+    <AppRoutes client:only="react" />
   </body>
 </html>
-
-<style>
-  .content {
-    flex: 1;
-    min-width: 0;
-  }
-  /* Page heading for assistive tech until the routes render their own visible h1. */
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-</style>
