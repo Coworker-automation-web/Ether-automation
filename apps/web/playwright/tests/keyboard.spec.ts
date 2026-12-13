@@ -73,6 +73,8 @@ test('workspace: Tab reaches the tool pills, the More menu, the agent menu and t
   await expect(page.getByRole('menuitemradio')).toHaveCount(4);
   await expect(page.locator('[role=menuitemradio]:focus')).toHaveCount(1);
   await page.keyboard.press('ArrowDown');
+  // Wait for the arrow key to land before selecting; Enter on a stale focus would pick another agent.
+  await expect(page.getByRole('menuitemradio', { name: /Fast Agent/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: /^Agent: Fast Agent/ })).toBeFocused();
 

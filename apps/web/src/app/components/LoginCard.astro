@@ -14,13 +14,33 @@ const { title, description, ctaLabel, ctaHref } = Astro.props;
 ---
 
 <main class={styles.page}>
-  <div class={styles.card}>
+  <div class={styles.card} data-login-card>
     <div class={styles.logo}>
       <Icon name="sparkle" className={styles.logoStar} />
       <span class={styles.logoText}>Ether</span>
     </div>
     <h1 class={styles.title}>{title}</h1>
     <p class={styles.desc}>{description}</p>
+    <!-- Filled from ?error= by the script below. Empty (and hidden) otherwise. -->
+    <p class={styles.error} role="alert" data-login-error></p>
     <ButtonLink variant="primary" href={ctaHref} icon="arrow-right">{ctaLabel}</ButtonLink>
   </div>
 </main>
+
+<script>
+  // Progressive enhancement: the page works as plain HTML. With script, it shows why a sign-in
+  // failed (?error=) and carries the page the person was on (?next=) through to the edge.
+  import { loginErrorMessage, readLoginQuery, signInHref } from '../lib/login';
+
+  const card = document.querySelector<HTMLElement>('[data-login-card]');
+  if (card) {
+    const { error, next } = readLoginQuery(window.location.search);
+
+    const message = loginErrorMessage(error);
+    const alertEl = card.querySelector<HTMLElement>('[data-login-error]');
+    if (message && alertEl) alertEl.textContent = message;
+
+    const cta = card.querySelector<HTMLAnchorElement>('a[href]');
+    if (cta && next) cta.setAttribute('href', signInHref(cta.getAttribute('href') ?? '', next));
+  }
+</script>

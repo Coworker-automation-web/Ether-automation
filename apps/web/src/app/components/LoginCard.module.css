@@ -58,6 +58,19 @@
   margin-bottom: 26px;
 }
 
+/* Why sign-in failed. Same colour and weight as the app's inline field errors (ui.module.css). */
+.error {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--accent-terracotta);
+  margin: -10px 0 20px;
+}
+
+.error:empty {
+  display: none;
+}
+
 @media (max-width: 480px) {
   .card {
     padding: 32px 22px 28px;

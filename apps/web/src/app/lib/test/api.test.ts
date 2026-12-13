@@ -130,18 +130,25 @@ describe("401 redirect", () => {
     expect(ok.onUnauthorized).not.toHaveBeenCalled();
   });
 
-  it("by default sends the browser to /login", async () => {
+  it("by default sends the browser to /login, remembering where it was", async () => {
     const assign = vi.fn();
-    vi.stubGlobal("window", { location: { pathname: "/app/o/1/w/2", assign } });
+    vi.stubGlobal("window", { location: { pathname: "/app/o/1/w/2", search: "?mockRole=viewer", assign } });
     const c = createApiClient({ fetchImpl: async () => errorJson("unauthenticated", "x", 401) });
     await c.send({ method: "GET", path: "/api/me" }).catch(() => undefined);
-    expect(assign).toHaveBeenCalledWith("/login");
+    expect(assign).toHaveBeenCalledWith("/login?next=%2Fapp%2Fo%2F1%2Fw%2F2%3FmockRole%3Dviewer");
     expect(LOGIN_PATH).toBe("/login");
+  });
+
+  it("sends a plain /login when the current page is not a safe place to return to", () => {
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/api/me", search: "", assign } });
+    redirectToLogin();
+    expect(assign).toHaveBeenCalledWith("/login");
   });
 
   it("does not loop when already on /login, and is a no-op without a window", () => {
     const assign = vi.fn();
-    vi.stubGlobal("window", { location: { pathname: "/login", assign } });
+    vi.stubGlobal("window", { location: { pathname: "/login", search: "", assign } });
     redirectToLogin();
     expect(assign).not.toHaveBeenCalled();
     vi.unstubAllGlobals();

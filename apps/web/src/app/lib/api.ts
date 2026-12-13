@@ -1,14 +1,14 @@
 import { ApiError, errorFromResponse, isAbortError, networkError } from "./errors";
+import { LOGIN_PATH, loginUrl } from "./login";
 
 export { ApiError } from "./errors";
+export { LOGIN_PATH } from "./login";
 
 /**
  * The fetch wrapper every request goes through: JSON in and out, cookies included, responses
  * validated with the shared Zod schemas, failures turned into ApiError, and a 401 sends the
  * browser to /login.
  */
-
-export const LOGIN_PATH = "/login";
 
 /** Structural stand-in for a Zod schema, so this file does not need its own zod dependency. */
 export interface Parser<T> {
@@ -41,11 +41,14 @@ export interface ApiClient {
   json<T>(parser: Parser<T>, options: SendOptions): Promise<T>;
 }
 
-/** Leaves the page for the sign-in screen. A no-op outside a browser and when already there. */
+/**
+ * Leaves the page for the sign-in screen, carrying the current path so sign-in can return to it.
+ * A no-op outside a browser and when already there.
+ */
 export function redirectToLogin(): void {
   if (typeof window === "undefined") return;
   if (window.location.pathname === LOGIN_PATH) return;
-  window.location.assign(LOGIN_PATH);
+  window.location.assign(loginUrl(window.location.pathname + window.location.search));
 }
 
 export function createApiClient(options: ApiClientOptions = {}): ApiClient {

@@ -2,7 +2,10 @@
 import Head from '../_Head.astro';
 import shell from '../../app/components/AppShell.module.css';
 import { Sidebar, type SidebarNavItem } from '../../app/components/Sidebar';
+import { Avatar } from '../../app/components/Avatar';
 import { Topbar } from '../../app/components/Topbar';
+import AccountMenu from '../../app/components/AccountMenu';
+import topbar from '../../app/components/Topbar.module.css';
 import AppRoutes from '../../app/routes/AppRoutes';
 
 // One static page serves every /app/* URL; React Router takes over in the browser. In production the
@@ -34,7 +37,14 @@ const navItems: SidebarNavItem[] = [
         footer={{ titleLines: ['Build. Collaborate.', 'Grow together.'], markAbove: true }}
       />
       <div class={shell.main}>
-        <Topbar initials="V" />
+        <Topbar>
+          <AccountMenu slot="account" client:only="react">
+            <!-- Shown until the menu loads: the same button the top bar always had. -->
+            <button slot="fallback" type="button" class={topbar.account} aria-label="Account" disabled>
+              <Avatar initials="V" />
+            </button>
+          </AccountMenu>
+        </Topbar>
         <main class="content">
           <h1 class="sr-only">Workspaces</h1>
           <AppRoutes client:only="react" />

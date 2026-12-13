@@ -1,10 +1,10 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import { createApi, type EtherApi } from "../lib/client";
+import { appRuntime } from "../lib/app-runtime";
+import type { EtherApi } from "../lib/client";
 import { ApiProvider } from "../lib/client/context";
-import { browserConfig, type RuntimeConfig } from "../lib/config";
-import { createQueryClient } from "../lib/query";
+import type { RuntimeConfig } from "../lib/config";
 import { ConfigProvider } from "../lib/runtime";
 import theme from "../lib/theme.module.css";
 import { routes } from "./routes";
@@ -18,9 +18,10 @@ export interface AppRoutesProps {
 
 /** The single entry the Astro page mounts with `client:only="react"`. */
 export default function AppRoutes(props: AppRoutesProps) {
-  const [config] = useState<RuntimeConfig>(() => props.config ?? browserConfig());
-  const [api] = useState<EtherApi>(() => props.api ?? createApi(config));
-  const [queryClient] = useState<QueryClient>(() => props.queryClient ?? createQueryClient());
+  // The page's shared runtime (config, API client, query cache) unless a test or host supplies its own.
+  const [config] = useState<RuntimeConfig>(() => props.config ?? appRuntime().config);
+  const [api] = useState<EtherApi>(() => props.api ?? appRuntime().api);
+  const [queryClient] = useState<QueryClient>(() => props.queryClient ?? appRuntime().queryClient);
   const [router] = useState(() => createBrowserRouter(routes));
 
   return (

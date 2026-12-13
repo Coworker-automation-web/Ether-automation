@@ -16,6 +16,11 @@ export type TopbarProps = {
   onNotificationsClick?: () => void;
   onAccountClick?: () => void;
   /**
+   * Replaces the account button (for example with the account menu island). When given, `avatarUrl`,
+   * `name`, `initials` and `onAccountClick` are not used.
+   */
+  account?: ReactNode;
+  /**
    * Renders the mobile menu button (visible below 768px). Receives the class name to put on the
    * button; AppShell uses it to make the button the trigger of the navigation drawer.
    */
@@ -31,6 +36,7 @@ export function Topbar({
   initials,
   onNotificationsClick,
   onAccountClick,
+  account,
   renderMenuButton,
 }: TopbarProps) {
   const controlled = searchValue !== undefined;
@@ -57,14 +63,16 @@ export function Topbar({
         >
           <Icon name="bell" />
         </button>
-        <button
-          type="button"
-          className={styles.account}
-          aria-label={name ? `Account: ${name}` : 'Account'}
-          onClick={onAccountClick}
-        >
-          <Avatar imageUrl={avatarUrl} name={name} initials={initials} />
-        </button>
+        {account ?? (
+          <button
+            type="button"
+            className={styles.account}
+            aria-label={name ? `Account: ${name}` : 'Account'}
+            onClick={onAccountClick}
+          >
+            <Avatar imageUrl={avatarUrl} name={name} initials={initials} />
+          </button>
+        )}
       </div>
     </header>
   );

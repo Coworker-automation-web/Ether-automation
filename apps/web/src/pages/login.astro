@@ -1,6 +1,11 @@
 ---
 import Head from './_Head.astro';
 import LoginCard from '../app/components/LoginCard.astro';
+import { API_ROUTES } from '@ether/shared';
+
+// The path that starts sign-in comes from the contract, not a copy of it. This runs at build time.
+const authStart = API_ROUTES.find((route) => route.action === 'auth.start');
+if (!authStart) throw new Error('API_ROUTES has no auth.start route');
 ---
 
 <html lang="en">
@@ -12,7 +17,7 @@ import LoginCard from '../app/components/LoginCard.astro';
       title="Welcome to Ether"
       description="Sign in to plan, create and collaborate with your team."
       ctaLabel="Continue with Google"
-      ctaHref="/api/auth/google"
+      ctaHref={authStart.path}
     />
   </body>
 </html>
