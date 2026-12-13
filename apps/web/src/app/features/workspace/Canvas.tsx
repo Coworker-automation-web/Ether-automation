@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useRef, useState, type MouseEvent } from "react";
 import type { CurrentUser } from "../../lib/contracts";
 import { StarIcon } from "../../lib/icons";
+import { loginUrl } from "../../lib/login";
 import ui from "../../lib/ui.module.css";
 import { canvasMessage } from "./canvasState";
 import type { EditorHandle, EditorViewState } from "./editor/handle";
@@ -64,6 +65,16 @@ export function Canvas({ collab, user, editable, placeholder, onReady }: CanvasP
         <div className={styles["canvasEmptyState"]} role={message.blocksEditor ? "alert" : "status"}>
           <StarIcon className={styles["canvasStar"]} />
           <div className={styles["canvasText"]}>{message.text}</div>
+          {message.action === "sign-in" && (
+            <a className={ui["btnOutline"]} href={loginUrl(window.location.pathname + window.location.search)}>
+              Sign in
+            </a>
+          )}
+          {message.action === "reload" && (
+            <button type="button" className={ui["btnOutline"]} onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          )}
         </div>
       )}
     </div>

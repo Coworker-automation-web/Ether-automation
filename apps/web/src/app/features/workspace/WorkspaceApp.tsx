@@ -18,7 +18,8 @@ export interface WorkspaceAppProps {
   /** Controlled by the shell's Settings button. */
   readonly settingsOpen?: boolean;
   readonly onSettingsOpenChange?: (open: boolean) => void;
-  readonly onAccessStale?: () => void;
+  /** Refetches /api/me; the collab transport awaits it after a role change before it reconnects. */
+  readonly refreshAccess?: () => Promise<void>;
   /** Tests and storybook-style hosts; production uses PUBLIC_API_MOCK to pick the transport. */
   readonly config?: RuntimeConfig;
   readonly api?: EtherApi;
@@ -51,7 +52,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
               onSettingsOpenChange={onSettingsOpenChange}
               {...(props.searchQuery === undefined ? {} : { searchQuery: props.searchQuery })}
               {...(props.onClearSearch === undefined ? {} : { onClearSearch: props.onClearSearch })}
-              {...(props.onAccessStale === undefined ? {} : { onAccessStale: props.onAccessStale })}
+              {...(props.refreshAccess === undefined ? {} : { refreshAccess: props.refreshAccess })}
             />
             <ToastHost />
           </QueryClientProvider>

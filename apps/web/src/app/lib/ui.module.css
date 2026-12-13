@@ -184,6 +184,13 @@
   border-radius: var(--radius-xl);
 }
 
+/* A dialog opened on a page with no workspace card to sit in: cover the viewport instead. */
+.modalFixed {
+  position: fixed;
+  border-radius: 0;
+  z-index: 60;
+}
+
 .settingsCard {
   width: 440px;
   max-width: 90%;

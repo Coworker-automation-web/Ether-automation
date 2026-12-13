@@ -93,8 +93,15 @@ describe("canvasMessage", () => {
   it("blocks the editor with designed copy for each terminal state", () => {
     expect(canvasMessage({ ...base, closed: "unauthenticated" }, "ph")).toMatchObject({ blocksEditor: true });
     expect(canvasMessage({ ...base, closed: "forbidden" }, "ph").text).toContain("access");
-    expect(canvasMessage({ ...base, closed: "revoked" }, "ph").text).toContain("Reload");
+    expect(canvasMessage({ ...base, closed: "revoked" }, "ph").text).toContain("no longer have access");
+    expect(canvasMessage({ ...base, closed: "tooLarge" }, "ph")).toMatchObject({ blocksEditor: true, action: "reload" });
     expect(canvasMessage({ ...base, failed: true }, "ph").blocksEditor).toBe(true);
+  });
+
+  it("offers sign-in only when the session ended, and nothing when access was lost", () => {
+    expect(canvasMessage({ ...base, closed: "unauthenticated" }, "ph").action).toBe("sign-in");
+    expect(canvasMessage({ ...base, closed: "forbidden" }, "ph").action).toBeUndefined();
+    expect(canvasMessage({ ...base, closed: "revoked" }, "ph").action).toBeUndefined();
   });
 });
 

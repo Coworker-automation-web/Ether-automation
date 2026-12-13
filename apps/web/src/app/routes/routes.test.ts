@@ -19,17 +19,23 @@ describe("route table", () => {
     expect(match("/app/o/org-1/settings")?.at(-1)).toMatchObject({ id: "o/:orgId/settings", params: { orgId: "org-1" } });
   });
 
+  it("matches the personal workspace route", () => {
+    expect(match("/app/w/ws-9")?.at(-1)).toEqual({ id: "w/:workspaceId", params: { workspaceId: "ws-9" } });
+  });
+
   it("sends unknown /app paths to the not-found route and everything else to no route", () => {
     expect(match("/app/nope/at/all")?.at(-1)?.id).toBe("*");
     expect(matchRoutes(routes, "/elsewhere")).toBeNull();
   });
 
-  it("loads only the workspace route lazily and gives the tree error and loading boundaries", () => {
+  it("loads every screen lazily and gives the tree error and loading boundaries", () => {
     const root = routes[0]!;
     expect(root.errorElement).toBeDefined();
     expect(root.hydrateFallbackElement).toBeDefined();
     const workspace = root.children?.find((r) => r.path === "o/:orgId/w/:workspaceId");
     expect(workspace?.lazy).toBeTypeOf("function");
-    expect(root.children?.find((r) => r.path === "o/:orgId/settings")?.lazy).toBeUndefined();
+    expect(root.children?.find((r) => r.path === "w/:workspaceId")?.lazy).toBeTypeOf("function");
+    expect(root.children?.find((r) => r.path === "o/:orgId/settings")?.lazy).toBeTypeOf("function");
+    expect(root.children?.find((r) => r.index)?.lazy).toBeTypeOf("function");
   });
 });

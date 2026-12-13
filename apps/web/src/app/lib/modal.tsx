@@ -22,7 +22,7 @@ export function Modal({ open, onOpenChange, title, description, icon, children }
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={container ?? null}>
-        <Dialog.Overlay className={styles["modalBackdrop"]}>
+        <Dialog.Overlay className={container ? styles["modalBackdrop"] : `${styles["modalBackdrop"]} ${styles["modalFixed"]}`}>
           <Dialog.Content className={styles["settingsCard"]}>
             <div className={styles["settingsCardHeader"]}>
               <Dialog.Title className={styles["settingsCardTitle"]}>

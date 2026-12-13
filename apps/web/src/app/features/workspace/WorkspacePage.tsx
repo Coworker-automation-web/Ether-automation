@@ -34,8 +34,8 @@ export interface WorkspacePageProps {
   /** The shell's Settings trigger drives this. */
   readonly settingsOpen: boolean;
   readonly onSettingsOpenChange: (open: boolean) => void;
-  /** Role changed while connected: the shell should refetch /api/me and pass fresh access. */
-  readonly onAccessStale?: () => void;
+  /** Role changed while connected: refetch /api/me (resolves when done) so fresh access is passed back in. */
+  readonly refreshAccess?: () => Promise<void>;
 }
 
 export function WorkspacePage(props: WorkspacePageProps) {
@@ -66,7 +66,7 @@ function HistoryPanelContainer({ access, searchQuery, onClearSearch }: Workspace
   );
 }
 
-function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, onAccessStale }: WorkspacePageProps) {
+function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, refreshAccess }: WorkspacePageProps) {
   const api = useApi();
   const caps = capabilitiesFor(access);
   const { requestConsent } = useAiConsent();
@@ -79,9 +79,9 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, onAcc
   const onReady = useCallback((handle: EditorHandle | null) => {
     editorRef.current = handle;
   }, []);
-  const noop = useCallback(() => undefined, []);
+  const noRefresh = useCallback(() => Promise.resolve(), []);
 
-  const collab = useCollab(access.workspaceId, caps.canConnect, onAccessStale ?? noop);
+  const collab = useCollab(access.workspaceId, caps.canConnect, refreshAccess ?? noRefresh);
   const generating = generate.status === "streaming";
   const aiTool = toAiTool(tool);
   const gate = generateGate(caps.canRunAi, tool);
