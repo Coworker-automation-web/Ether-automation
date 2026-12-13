@@ -1,4 +1,4 @@
-import type { Snapshot } from "@ether/shared";
+import type { RestoreResponse, Snapshot } from "@ether/shared";
 import { useState } from "react";
 import { describeError } from "../../lib/errors";
 import ui from "../../lib/ui.module.css";
@@ -14,7 +14,7 @@ export interface HistoryDetailProps {
   readonly nowSec: number;
   readonly canRestore: boolean;
   readonly canSummarize: boolean;
-  readonly onRestored: () => void;
+  readonly onRestored: (result: RestoreResponse) => void;
 }
 
 /**

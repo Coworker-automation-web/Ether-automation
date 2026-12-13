@@ -56,6 +56,8 @@ interface Run {
   cancelled: boolean;
 }
 
+const ORG_KEY_REJECTED_MESSAGE = "Your organisation's AI key was rejected. Ask an Admin to check it in settings.";
+
 export function createGenerationController(source: GenerationSource): GenerationController {
   let state: GenerationState = initialGeneration;
   let active: Run | null = null;
@@ -66,7 +68,11 @@ export function createGenerationController(source: GenerationSource): Generation
     for (const listener of listeners) listener();
   };
 
-  const failure = (err: unknown): GenerationOutcome => ({ status: "error", error: describeError(err) });
+  const failure = (err: unknown): GenerationOutcome => {
+    const error = describeError(err);
+    // During generation the key in question is the organisation's saved one, not a key being entered.
+    return { status: "error", error: error.kind === "ai-key" ? { ...error, message: ORG_KEY_REJECTED_MESSAGE } : error };
+  };
 
   async function start(input: AiGenerateInput): Promise<GenerationOutcome> {
     if (active !== null) return { status: "busy" };

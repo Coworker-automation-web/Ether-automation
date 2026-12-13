@@ -1,4 +1,4 @@
-import { nameVersionSchema, type Snapshot } from "@ether/shared";
+import { nameVersionSchema, type RestoreResponse, type Snapshot } from "@ether/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { useApi } from "../../lib/client/context";
@@ -7,7 +7,7 @@ import type { ApiError } from "../../lib/errors";
 import { queryKeys, useCreateSnapshot, useRestoreSnapshot, useSnapshots } from "../../lib/queries";
 import { useNowSeconds } from "../../lib/use-now";
 import { useToast } from "../../lib/use-toast";
-import { filterSnapshots, HISTORY_TABS, NAME_HINT, restoredMessage, savedMessage, type HistoryTab } from "./model";
+import { filterSnapshots, HISTORY_TABS, NAME_HINT, restoredWithSafetyMessage, savedMessage, type HistoryTab } from "./model";
 
 export function useSummarize(workspaceId: string) {
   const api = useApi();
@@ -48,24 +48,26 @@ export function useHistoryView(workspaceId: string, opts: { enabled: boolean; qu
   return { snapshots, all, visible, selected, tab, setTab, selectedId, setSelectedId, nowSec };
 }
 
-/** Restore: server-side only. On success the list is refreshed by the mutation, then toast and `onRestored`. */
-export function useRestoreFlow(workspaceId: string, onRestored: () => void) {
+/**
+ * Restore: server-side only. On success the list is refreshed by the mutation (so the safety snapshot taken
+ * before the restore is in it), then a toast says so. The restored document itself arrives over the socket.
+ */
+export function useRestoreFlow(workspaceId: string) {
   const restore = useRestoreSnapshot(workspaceId);
   const toast = useToast();
   const { push } = toast;
 
   const run = useCallback(
-    async (snapshot: Snapshot): Promise<boolean> => {
+    async (snapshot: Snapshot): Promise<RestoreResponse | null> => {
       try {
-        await restore.mutateAsync(snapshot.id);
+        const result = await restore.mutateAsync(snapshot.id);
+        push(restoredWithSafetyMessage(snapshot));
+        return result;
       } catch {
-        return false; // `restore.error` carries it; the dialog shows it
+        return null; // `restore.error` carries it; the dialog shows it
       }
-      push(restoredMessage(snapshot));
-      onRestored();
-      return true;
     },
-    [restore, push, onRestored],
+    [restore, push],
   );
 
   return { run, pending: restore.isPending, error: restore.error, reset: restore.reset };

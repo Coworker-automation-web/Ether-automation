@@ -10,6 +10,7 @@ import {
   createOrgSchema,
   createPersonalWorkspaceResponseSchema,
   createPersonalWorkspaceSchema,
+  HISTORY_PAGE_MAX,
   joinOrgResponseSchema,
   joinOrgSchema,
   MAX_UPLOAD_BYTES,
@@ -30,6 +31,7 @@ import {
   transferAdminSchema,
   uploadResponseSchema,
   type AiGenerateInput,
+  type Snapshot,
 } from "@ether/shared";
 import type { TestAiKeyRequest } from "../contracts";
 import { createApiClient, type ApiClientOptions, type Parser } from "../api";
@@ -40,6 +42,9 @@ import type { EtherApi } from "./types";
 export type HttpApiOptions = ApiClientOptions;
 
 const enc = encodeURIComponent;
+
+/** History is fetched a page at a time and stitched together; this bounds the requests for one list. */
+export const MAX_HISTORY_PAGES = 5;
 
 function validated<T>(parser: Parser<T>, value: unknown): T {
   const r = parser.safeParse(value);
@@ -154,12 +159,24 @@ export function createHttpApi(options: HttpApiOptions = {}): EtherApi {
     },
 
     async listSnapshots(workspaceId, signal) {
-      const r = await json(snapshotsResponseSchema, {
-        method: "GET",
-        path: `/api/workspaces/${enc(workspaceId)}/history`,
-        signal,
-      });
-      return r.snapshots;
+      // Newest first, a page at a time (`before` = the previous page's nextCursor). The panel filters and
+      // searches the whole list, so fetch it all, up to MAX_HISTORY_PAGES pages.
+      const snapshots: Snapshot[] = [];
+      let before: string | undefined;
+      for (let page = 0; page < MAX_HISTORY_PAGES; page++) {
+        const query = new URLSearchParams({ limit: String(HISTORY_PAGE_MAX) });
+        if (before !== undefined) query.set("before", before);
+        const r = await json(snapshotsResponseSchema, {
+          method: "GET",
+          path: `/api/workspaces/${enc(workspaceId)}/history?${query.toString()}`,
+          signal,
+        });
+        snapshots.push(...r.snapshots);
+        // A cursor that does not move would loop forever.
+        if (r.nextCursor === null || r.nextCursor === before) break;
+        before = r.nextCursor;
+      }
+      return snapshots;
     },
 
     async createSnapshot(workspaceId, title) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createHttpApi } from "../client/http";
+import { createHttpApi, MAX_HISTORY_PAGES } from "../client/http";
 
 interface Call {
   readonly url: string;
@@ -24,8 +24,48 @@ describe("http API", () => {
     const snap = { id: "s1", kind: "auto", title: "T", summary: null, summary_status: "none", bytes: 1, created_at: 5 };
     const { api, calls } = fakeFetch(() => json({ snapshots: [snap] }));
     expect(await api.listSnapshots("w 1")).toEqual([snap]);
-    expect(calls[0]?.url).toBe("https://x.test/api/workspaces/w%201/history");
+    expect(calls[0]?.url).toBe("https://x.test/api/workspaces/w%201/history?limit=100");
     expect(calls[0]?.init?.credentials).toBe("include");
+  });
+
+  describe("history paging", () => {
+    const snap = (id: string, at: number) => ({ id, kind: "auto", title: id, summary: null, summary_status: "none", bytes: 1, created_at: at });
+
+    it("follows nextCursor as `before` until the last page, newest first", async () => {
+      const { api, calls } = fakeFetch((call) => {
+        const before = new URL(call.url).searchParams.get("before");
+        if (before === null) return json({ snapshots: [snap("s3", 3), snap("s2", 2)], nextCursor: "cursor-1" });
+        if (before === "cursor-1") return json({ snapshots: [snap("s1", 1)], nextCursor: null });
+        return json({ error: { code: "internal", message: "unexpected" } }, 500);
+      });
+      const list = await api.listSnapshots("w1");
+      expect(list.map((s) => s.id)).toEqual(["s3", "s2", "s1"]);
+      expect(calls.map((c) => new URL(c.url).searchParams.get("before"))).toEqual([null, "cursor-1"]);
+      expect(calls.every((c) => c.url.includes("limit=100"))).toBe(true);
+    });
+
+    it("stops after MAX_HISTORY_PAGES requests however long the history is", async () => {
+      let n = 0;
+      const { api, calls } = fakeFetch(() => json({ snapshots: [snap(`s${n}`, n)], nextCursor: `c${++n}` }));
+      const list = await api.listSnapshots("w1");
+      expect(calls).toHaveLength(MAX_HISTORY_PAGES);
+      expect(list).toHaveLength(MAX_HISTORY_PAGES);
+    });
+
+    it("stops when the cursor does not move", async () => {
+      const { api, calls } = fakeFetch(() => json({ snapshots: [snap("s1", 1)], nextCursor: "same" }));
+      await api.listSnapshots("w1");
+      expect(calls).toHaveLength(2);
+    });
+
+    it("surfaces a failure on a later page instead of returning a partial list", async () => {
+      const { api } = fakeFetch((call) =>
+        new URL(call.url).searchParams.has("before")
+          ? json({ error: { code: "internal", message: "boom" } }, 500)
+          : json({ snapshots: [snap("s1", 1)], nextCursor: "c1" }),
+      );
+      await expect(api.listSnapshots("w1")).rejects.toMatchObject({ status: 500 });
+    });
   });
 
   it("rejects responses that do not match the contract", async () => {

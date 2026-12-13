@@ -1,5 +1,5 @@
-import { apiErrorSchema, ERROR_STATUS, MAX_UPLOAD_BYTES, type ApiError as ApiErrorBody, type ErrorCode } from "@ether/shared";
-import { formatBytes, formatResetTime } from "./format";
+import { apiErrorSchema, ERROR_STATUS, type ApiError as ApiErrorBody, type ErrorCode } from "@ether/shared";
+import { formatResetTime } from "./format";
 
 export class ApiError extends Error {
   readonly code: ErrorCode;
@@ -126,9 +126,10 @@ export function describeError(err: unknown): ErrorDescription {
     case "not_found":
       return { kind: "not-found", message: "We couldn't find that, or you don't have access to it.", suggestAddKey: false };
     case "conflict":
-      return { kind: "conflict", message: "That changed while you were working. Refresh and try again.", suggestAddKey: false };
+      return { kind: "conflict", message: "That can't be done right now: another change is in progress, or a limit was reached. Try again in a moment.", suggestAddKey: false };
+    // Used by uploads, named versions and restore alike: in every case nothing was stored or changed.
     case "payload_too_large":
-      return { kind: "too-large", message: `That file is too large. The limit is ${formatBytes(MAX_UPLOAD_BYTES)}.`, suggestAddKey: false };
+      return { kind: "too-large", message: "That's too large to save, so nothing was changed.", suggestAddKey: false };
     default:
       return { kind: "generic", message: e.message || "Something went wrong.", suggestAddKey: false };
   }

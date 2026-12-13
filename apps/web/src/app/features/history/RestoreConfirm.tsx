@@ -1,5 +1,5 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
-import type { Snapshot } from "@ether/shared";
+import type { RestoreResponse, Snapshot } from "@ether/shared";
 import { useRef, useState } from "react";
 import { useDialogContainer } from "../../lib/runtime";
 import ui from "../../lib/ui.module.css";
@@ -11,8 +11,11 @@ import styles from "./history.module.css";
 export interface RestoreConfirmProps {
   readonly workspaceId: string;
   readonly snapshot: Snapshot;
-  /** Called after a successful restore, once the dialog has closed: move focus back to the list. */
-  readonly onRestored: () => void;
+  /**
+   * Called once after a successful restore, when the dialog has closed. The result names the safety
+   * snapshot the server took first, so the panel can show it and move focus back to the list.
+   */
+  readonly onRestored: (result: RestoreResponse) => void;
 }
 
 /**
@@ -22,23 +25,23 @@ export interface RestoreConfirmProps {
 export function RestoreConfirm({ workspaceId, snapshot, onRestored }: RestoreConfirmProps) {
   const container = useDialogContainer();
   const [open, setOpen] = useState(false);
-  const restoredRef = useRef(false);
-  const flow = useRestoreFlow(workspaceId, onRestored);
+  const restoredRef = useRef<RestoreResponse | null>(null);
+  const flow = useRestoreFlow(workspaceId);
   const title = snapshotTitle(snapshot);
 
   const onOpenChange = (next: boolean): void => {
     if (flow.pending) return; // a request is in flight; don't let Escape orphan it
     if (next) {
-      restoredRef.current = false;
+      restoredRef.current = null;
       flow.reset();
     }
     setOpen(next);
   };
 
   const confirm = async (): Promise<void> => {
-    const ok = await flow.run(snapshot);
-    if (ok) {
-      restoredRef.current = true;
+    const result = await flow.run(snapshot);
+    if (result !== null) {
+      restoredRef.current = result;
       setOpen(false);
     }
   };
@@ -56,9 +59,11 @@ export function RestoreConfirm({ workspaceId, snapshot, onRestored }: RestoreCon
             className={`${ui["settingsCard"]} ${styles["confirm"]}`}
             onCloseAutoFocus={(event) => {
               // After a successful restore the trigger's context has changed; the list is where the user continues.
-              if (restoredRef.current) {
+              const result = restoredRef.current;
+              if (result !== null) {
+                restoredRef.current = null;
                 event.preventDefault();
-                onRestored();
+                onRestored(result);
               }
             }}
           >

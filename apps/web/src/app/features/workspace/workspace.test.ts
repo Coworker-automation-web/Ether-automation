@@ -159,3 +159,21 @@ describe("agentRoute", () => {
     expect(agentRoute("<script>", "default")).toBe("default");
   });
 });
+
+describe("generateGate once the server has said AI is off", () => {
+  it("keeps Generate unavailable and says why, ahead of the tool check", () => {
+    expect(generateGate(true, "write", "AI isn't available in your region.")).toEqual({
+      available: false,
+      reason: "AI isn't available in your region.",
+    });
+  });
+
+  it("a role that cannot run AI keeps its own reason", () => {
+    expect(generateGate(false, "write", "AI is turned off for this workspace.").reason).toBe("Your role can't use AI in this workspace");
+  });
+
+  it("changes nothing when there is no such reason", () => {
+    expect(generateGate(true, "write", null)).toEqual({ available: true, reason: undefined });
+    expect(generateGate(true, "write")).toEqual({ available: true, reason: undefined });
+  });
+});

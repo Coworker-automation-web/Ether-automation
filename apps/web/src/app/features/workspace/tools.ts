@@ -54,8 +54,13 @@ export interface GenerateGate {
  * Whether Generate may run: the caller's `ai.run` right (from the shared permission table, via
  * capabilitiesFor) and a tool the backend can generate for.
  */
-export function generateGate(canRunAi: boolean, tool: UiTool): GenerateGate {
+/**
+ * Whether Generate can be used, and if not, why. `unavailableReason` is set once the server has said AI is
+ * off here (`ai_disabled`, `ai_region_blocked`): asking again would fail the same way, so the button says why.
+ */
+export function generateGate(canRunAi: boolean, tool: UiTool, unavailableReason: string | null = null): GenerateGate {
   if (!canRunAi) return { available: false, reason: "Your role can't use AI in this workspace" };
+  if (unavailableReason !== null) return { available: false, reason: unavailableReason };
   if (toAiTool(tool) === null) return { available: false, reason: `${toolOption(tool).label} isn't available yet` };
   return { available: true, reason: undefined };
 }

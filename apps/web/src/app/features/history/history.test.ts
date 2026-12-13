@@ -5,7 +5,7 @@ import { formatRelativeTime } from "../../lib/format";
 import { createMockApi } from "../../lib/fake/api";
 import { createSnapshotOptions, queryKeys, restoreSnapshotOptions } from "../../lib/queries";
 import { createToastStore } from "../../lib/toast";
-import { historyCapabilities, restoredMessage, savedMessage, snapshotMeta, summaryPlaceholder } from "./model";
+import { historyCapabilities, restoredMessage, restoredWithSafetyMessage, savedMessage, snapshotMeta, summaryPlaceholder } from "./model";
 
 const NOW = 1_800_000_000;
 const snap = (over: Partial<Snapshot> = {}): Snapshot => ({
@@ -63,6 +63,9 @@ describe("restore / name-version gating by role", () => {
 describe("toast copy", () => {
   it("is plain text", () => {
     expect(restoredMessage(snap({ title: "Plan" }))).toBe('Restored "Plan"');
+    expect(restoredWithSafetyMessage(snap({ title: "Plan" }))).toBe(
+      'Restored "Plan". Your previous version was saved as "Before restore".',
+    );
     expect(savedMessage(snap({ title: "<b>x</b>" }))).toBe('Saved version "<b>x</b>"'); // rendered as a text node, never parsed
     const store = createToastStore();
     store.push(restoredMessage(snap()));

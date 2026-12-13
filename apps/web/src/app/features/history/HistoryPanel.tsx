@@ -1,5 +1,6 @@
 import * as Tabs from "@radix-ui/react-tabs";
-import { useCallback, useRef } from "react";
+import type { RestoreResponse } from "@ether/shared";
+import { useCallback, useEffect, useRef } from "react";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorState } from "../../components/ErrorState";
 import { Skeleton } from "../../components/Skeleton";
@@ -36,7 +37,7 @@ export function HistoryPanel({ workspaceId, role, authz = {}, query = "", onClea
   const toast = useToast();
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  /** After a restore: back to the list (the selected version if it is shown, else the first item). */
+  /** Back to the list: the selected version if it is shown, else the first item. */
   const focusList = useCallback((): void => {
     const root = listRef.current;
     if (root === null) return;
@@ -44,6 +45,26 @@ export function HistoryPanel({ workspaceId, role, authz = {}, query = "", onClea
       root.querySelector<HTMLButtonElement>('button[aria-current="true"]') ?? root.querySelector<HTMLButtonElement>("button");
     (target ?? root).focus();
   }, []);
+
+  /**
+   * After a restore the server has saved the document as it was ("Before restore"). Show that version, selected,
+   * so the person can see it is there and can undo the restore, and put focus on the list.
+   */
+  const focusAfterRestore = useRef(false);
+  const onRestored = useCallback(
+    (result: RestoreResponse): void => {
+      focusAfterRestore.current = true;
+      view.setTab("all");
+      view.setSelectedId(result.preRestoreSnapshotId);
+    },
+    [view.setTab, view.setSelectedId],
+  );
+  const selectedAfterRestore = view.selected?.id ?? null;
+  useEffect(() => {
+    if (!focusAfterRestore.current) return;
+    focusAfterRestore.current = false;
+    focusList();
+  }, [selectedAfterRestore, focusList]);
 
   const viewAll = (): void => {
     view.setTab("all");
@@ -150,7 +171,7 @@ export function HistoryPanel({ workspaceId, role, authz = {}, query = "", onClea
           nowSec={view.nowSec}
           canRestore={caps.canRestore}
           canSummarize={caps.canSummarize}
-          onRestored={focusList}
+          onRestored={onRestored}
         />
       )}
 

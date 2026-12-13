@@ -1,8 +1,8 @@
 import { MAX_UPLOAD_BYTES, type AiAgent } from "@ether/shared";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApi } from "../../lib/client/context";
 import type { CurrentUser, UiTool, WorkspaceAccess } from "../../lib/contracts";
-import { describeError } from "../../lib/errors";
+import { describeError, errorText } from "../../lib/errors";
 import { formatBytes } from "../../lib/format";
 import { markdownToDoc } from "../../lib/markdown";
 import { orgSettingsPath } from "../../lib/paths";
@@ -84,7 +84,13 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, refre
   const collab = useCollab(access.workspaceId, caps.canConnect, refreshAccess ?? noRefresh);
   const generating = generate.status === "streaming";
   const aiTool = toAiTool(tool);
-  const gate = generateGate(caps.canRunAi, tool);
+  // The server saying "AI is off here" (disabled, or blocked in this region) outlasts the request that learned it.
+  const [aiUnavailable, setAiUnavailable] = useState<string | null>(null);
+  useEffect(() => setAiUnavailable(null), [access.workspaceId]);
+  useEffect(() => {
+    if (generate.status === "error" && generate.error?.kind === "ai-disabled") setAiUnavailable(generate.error.message);
+  }, [generate.status, generate.error]);
+  const gate = generateGate(caps.canRunAi, tool, aiUnavailable);
 
   const onToolChange = (next: UiTool): void => {
     setTool(next);
@@ -144,7 +150,7 @@ function WorkspaceCard({ access, user, settingsOpen, onSettingsOpenChange, refre
     }
     api.uploadToPublicWorkspace(access.orgId, file).then(
       () => showToast(`Uploaded ${file.name} to the Public Workspace`),
-      (err: unknown) => showToast(describeError(err).message),
+      (err: unknown) => showToast(errorText(describeError(err))),
     );
   };
 

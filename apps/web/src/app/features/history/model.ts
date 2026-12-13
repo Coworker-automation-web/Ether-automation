@@ -89,6 +89,9 @@ export const NAME_HINT = "Enter a name of 1 to 80 characters.";
 
 /** Toast copy (text only). */
 export const restoredMessage = (snapshot: Snapshot): string => `Restored "${snapshotTitle(snapshot)}"`;
+/** The restore toast: the server saved the document as it was just before, and it is listed as "Before restore". */
+export const restoredWithSafetyMessage = (snapshot: Snapshot): string =>
+  `${restoredMessage(snapshot)}. Your previous version was saved as "Before restore".`;
 export const savedMessage = (snapshot: Snapshot): string => `Saved version "${snapshotTitle(snapshot)}"`;
 
 /** What the detail area says when there is no summary text to show. */
