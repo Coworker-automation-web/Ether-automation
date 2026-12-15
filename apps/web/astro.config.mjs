@@ -15,8 +15,15 @@ const appFallback = {
   },
 };
 
+// Dev only: the app and the edge must look like ONE origin to the browser (see README, "Real edge").
+// The edge sets a __Host- session cookie, checks the Origin header of unsafe requests and of the
+// collaboration socket against APP_ORIGIN (http://localhost:4321), and the socket lives at /api/ws/:id.
+//  - `ws: true` forwards the WebSocket upgrade (without it the collaboration socket never connects).
+//  - `changeOrigin` stays off so the browser's Origin and Host reach the edge unchanged.
+const edge = { target: process.env.EDGE_URL ?? "http://localhost:8787", ws: true, changeOrigin: false };
+
 export default defineConfig({
   integrations: [react()],
   server: { port: 4321 },
-  vite: { plugins: [appFallback], server: { proxy: { "/api": "http://localhost:8787" } } },
+  vite: { plugins: [appFallback], server: { proxy: { "^/api(?:/|$)": edge } } },
 });
