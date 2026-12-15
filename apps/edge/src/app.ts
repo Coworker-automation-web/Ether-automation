@@ -22,6 +22,12 @@ export function createApp(routes: readonly RouteDecl[] = ROUTES): Hono<AppEnv> {
     }),
   );
 
+  // API responses are per-user and must never be stored by a browser cache or an intermediary.
+  app.use("/api/*", async (c, next) => {
+    await next();
+    if (!c.res.headers.has("cache-control")) c.res.headers.set("cache-control", "no-store");
+  });
+
   // Runs before every guard: a cross-site request is rejected before any session or D1 work.
   app.use("/api/*", async (c, next) => {
     if (!isOriginAllowed(c.req.raw, c.env.APP_ORIGIN)) {

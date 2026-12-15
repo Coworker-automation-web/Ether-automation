@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import { Miniflare } from "miniflare";
 import { createDb } from "../../src/db";
 import { applyMigrations, type TestDb } from "./db";
+import { CLIENT_ID, CLIENT_SECRET } from "./google";
 import { APP_ORIGIN, buildWorld, type PrincipalKey, type World } from "./world";
 
 let bundle: Promise<string> | undefined;
@@ -47,13 +48,17 @@ export interface Harness {
   api(who: PrincipalKey | null, method: string, path: string, body?: unknown, extra?: { headers?: Record<string, string>; cf?: Record<string, unknown>; world?: World }): Promise<{ status: number; headers: Headers; json: unknown; text: string }>;
   /** Opens a WebSocket to a room. Resolves with the raw socket when the upgrade succeeds, or the plain response. */
   connect(who: PrincipalKey, workspaceId: string, headers?: Record<string, string>): Promise<{ status: number; webSocket: import("miniflare").WebSocket | null; json: unknown }>;
+  /** Everything the Worker and Durable Objects wrote to the console, in order. */
+  logs: string[];
   aiStats(): Promise<{ calls: number; aborted: number; lastKeyTail: string; lastModel: string }>;
 }
 
 export async function createHarness(opts: HarnessOptions = {}): Promise<Harness> {
   const script = await bundleWorker();
   const persist = opts.persistDir;
+  const logs: string[] = [];
   const mf = new Miniflare({
+    handleStructuredLogs: (l: { message: string }) => void logs.push(l.message),
     modules: [{ type: "ESModule", path: "worker.mjs", contents: script }],
     compatibilityDate: "2025-11-01",
     compatibilityFlags: ["nodejs_compat"],
@@ -65,6 +70,8 @@ export async function createHarness(opts: HarnessOptions = {}): Promise<Harness>
     bindings: {
       APP_ORIGIN,
       ENCRYPTION_KEY,
+      GOOGLE_CLIENT_ID: CLIENT_ID,
+      GOOGLE_CLIENT_SECRET: CLIENT_SECRET,
       ...(opts.platformKey === false ? {} : { GEMINI_API_KEY: PLATFORM_KEY }),
       ...(opts.maxBlob ? { TEST_MAX_BLOB: opts.maxBlob } : {}),
     },
@@ -80,6 +87,7 @@ export async function createHarness(opts: HarnessOptions = {}): Promise<Harness>
     mf,
     t,
     world,
+    logs,
     dispose: () => mf.dispose(),
     async api(who, method, path, body, extra = {}) {
       const headers = new Headers({ origin: APP_ORIGIN, ...(extra.headers ?? {}) });
@@ -88,6 +96,7 @@ export async function createHarness(opts: HarnessOptions = {}): Promise<Harness>
       if (body !== undefined) headers.set("content-type", "application/json");
       const res = await mf.dispatchFetch(`${APP_ORIGIN}${path}`, {
         method,
+        redirect: "manual",
         headers,
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
         ...(extra.cf ? { cf: extra.cf } : {}),

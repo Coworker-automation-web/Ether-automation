@@ -51,7 +51,8 @@ Plus `GET /api/health` (public, unauthenticated, infra only).
 - active member whose role is too low → **403** `forbidden`
 - not an active member of that org (never joined, other org, removed), or someone else's personal workspace → **404** `not_found`, identical to a missing resource, so ids cannot be probed
 - unsafe method or WebSocket upgrade with a missing/foreign `Origin` → **403** `bad_origin`, checked before the session
-- a route that is declared but not built yet answers **501** (code `internal`) once the guards have passed
+- a route declared but without a handler answers **501** (none remain; the mechanism is kept for future routes)
+- every `/api/*` response carries `cache-control: no-store`
 
 The UI may hide controls with `can()`; that is a convenience, never the enforcement.
 

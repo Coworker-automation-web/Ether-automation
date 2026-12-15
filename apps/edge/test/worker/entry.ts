@@ -10,6 +10,7 @@ import { AiProviderError, type AiEvent, type AiProvider } from "../../src/ai/pro
 import { DEFAULT_ROOM_CONFIG } from "../../src/lib/room-schedule";
 import { buildRoutes } from "../../src/routes/_registry";
 import type { Env } from "../../src/env";
+import { createFakeGoogle, type FakeGoogle } from "../helpers/google";
 
 const stats = { calls: 0, aborted: 0, lastKeyTail: "", lastModel: "", systems: [] as string[] };
 
@@ -53,7 +54,16 @@ function fakeProvider(apiKey: string): AiProvider {
   };
 }
 
-const app = createApp(buildRoutes({ aiProvider: fakeProvider }));
+/** A fake Google, created on first use (key generation is not allowed in the global scope). */
+let googlePromise: Promise<FakeGoogle> | undefined;
+const google = (): Promise<FakeGoogle> => (googlePromise ??= createFakeGoogle());
+
+const app = createApp(
+  buildRoutes({
+    aiProvider: fakeProvider,
+    fetch: async (input, init) => (await google()).fetch(input, init),
+  }),
+);
 
 export class WorkspaceRoom extends RealRoom {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -78,6 +88,15 @@ export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === "/__test/ai-stats") return Response.json(stats);
+    if (url.pathname === "/__test/google/token" && request.method === "POST") {
+      return (async () => {
+        const g = await google();
+        const body = (await request.json()) as Record<string, unknown>;
+        g.failToken = body.fail === true;
+        g.nextToken = await g.idToken(body);
+        return Response.json({ ok: true });
+      })();
+    }
     return app.fetch(request, env, ctx);
   },
 };
